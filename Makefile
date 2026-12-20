@@ -1,6 +1,10 @@
+
 TARGET := iphone:clang:9.3:9.0
 ARCHS := armv7
-INSTALL_TARGET_PROCESSES := SpringBoard
+SDKVERSION = 9.3
+SYSROOT = $(THEOS)/sdks/iPhoneOS9.3.sdk
+
+INSTALL_TARGET_PROCESSES = SpringBoard
 
 include $(THEOS)/makefiles/common.mk
 
