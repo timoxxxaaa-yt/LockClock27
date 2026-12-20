@@ -45,7 +45,7 @@ jobs:
           test -x "$THEOS/toolchain/linux/iphone/bin/clang"
           test -x "$THEOS/toolchain/linux/iphone/bin/clang++"
 
-      - name: Install iOS 9.3.5 Device SDK
+      - name: Install iOS 9.3.5 SDK
         run: |
           git clone --depth 1 --filter=blob:none --sparse \
             https://github.com/EthanRDoesMC/sdks.git sdk-source
@@ -56,7 +56,6 @@ jobs:
           test -d iPhoneOS9.3.5.sdk
 
           mkdir -p /home/runner/theos/sdks
-
           cp -R iPhoneOS9.3.5.sdk \
             /home/runner/theos/sdks/iPhoneOS9.3.sdk
 
@@ -68,15 +67,21 @@ jobs:
           SDK=/home/runner/theos/sdks/iPhoneOS9.3.sdk
 
           test -d "$SDK"
-          find "$SDK" -iname '*liblaunch*'
 
-          test -f "$SDK/usr/lib/system/liblaunch.tbd"
+          STUB="$(find "$SDK" -type f -name 'liblaunch.tbd' -print -quit)"
 
-          echo "SDK verification passed"
+          if [ -z "$STUB" ]; then
+            echo "ERROR: liblaunch.tbd not found"
+            find "$SDK" -iname '*launch*' -print
+            exit 1
+          fi
+
+          echo "Found liblaunch: $STUB"
 
       - name: Verify compiler
         run: |
           /home/runner/theos/toolchain/linux/iphone/bin/clang --version
+          /home/runner/theos/toolchain/linux/iphone/bin/clang++ --version
 
       - name: Build LockClock27
         env:
@@ -87,8 +92,11 @@ jobs:
 
       - name: Verify DEB
         run: |
-          ls -lh packages/*.deb
-          dpkg-deb --info packages/*.deb
+          set -e
+          DEB="$(find packages -maxdepth 1 -type f -name '*.deb' -print -quit)"
+          test -n "$DEB"
+          ls -lh "$DEB"
+          dpkg-deb --info "$DEB"
 
       - name: Upload DEB artifact
         uses: actions/upload-artifact@v4
