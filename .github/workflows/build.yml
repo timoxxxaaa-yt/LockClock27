@@ -1,0 +1,38 @@
+name: Build LockClock27 DEB (iOS 9.3.5 armv7)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fakeroot dpkg-dev git curl unzip xz-utils clang lld
+
+      - name: Setup Theos & iOS 9.3 SDK
+        run: |
+          bash -c "$(curl -fsSL https://githubusercontent.com)"
+          mkdir -p ~/theos/sdks
+          curl -L https://github.com -o sdks.tar.gz
+          tar -xzf sdks.tar.gz --strip-components=1 -C ~/theos/sdks/ sdks-master/iPhoneOS9.3.sdk
+          rm sdks.tar.gz
+
+      - name: Build package
+        env:
+          THEOS: /home/runner/theos
+        run: |
+          make package FINALPACKAGE=1
+
+      - name: Upload DEB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LockClock27-iOS9-armv7
+          path: packages/*.deb
