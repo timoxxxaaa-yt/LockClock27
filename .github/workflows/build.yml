@@ -2,12 +2,13 @@ name: Build LockClock27 DEB (iOS 9.3.5 armv7)
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   workflow_dispatch:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -15,20 +16,31 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y fakeroot dpkg-dev git curl unzip xz-utils clang lld
+          sudo apt-get install -y \
+            git curl unzip xz-utils \
+            perl make python3 \
+            fakeroot dpkg-dev \
+            clang lld
 
-      - name: Setup Theos & iOS 9.3 SDK
+      - name: Install Theos
         run: |
-          bash -c "$(curl -fsSL https://githubusercontent.com)"
+          git clone --recursive https://github.com/theos/theos.git ~/theos
+
+      - name: Install iOS 9.3 SDK
+        run: |
           mkdir -p ~/theos/sdks
-          curl -L https://github.com -o sdks.tar.gz
-          tar -xzf sdks.tar.gz --strip-components=1 -C ~/theos/sdks/ sdks-master/iPhoneOS9.3.sdk
-          rm sdks.tar.gz
+          curl -fL \
+            https://github.com/theos/sdks/archive/refs/heads/master.zip \
+            -o sdks.zip
+          unzip -q sdks.zip
+          cp -R sdks-master/iPhoneOS9.3.sdk ~/theos/sdks/
+          rm -rf sdks.zip sdks-master
 
       - name: Build package
         env:
           THEOS: /home/runner/theos
         run: |
+          make clean
           make package FINALPACKAGE=1
 
       - name: Upload DEB artifact
@@ -36,3 +48,4 @@ jobs:
         with:
           name: LockClock27-iOS9-armv7
           path: packages/*.deb
+          if-no-files-found: error
