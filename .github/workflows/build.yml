@@ -40,40 +40,43 @@ jobs:
             -o toolchain.tar.xz
 
           tar -xJf toolchain.tar.xz -C "$THEOS/toolchain"
-
           rm toolchain.tar.xz
 
           test -x "$THEOS/toolchain/linux/iphone/bin/clang"
           test -x "$THEOS/toolchain/linux/iphone/bin/clang++"
 
-          echo "LLVM toolchain installed successfully"
-
-      - name: Install iOS 9.3 SDK
+      - name: Install iOS 9.3.5 Device SDK
         run: |
+          git clone --depth 1 --filter=blob:none --sparse \
+            https://github.com/EthanRDoesMC/sdks.git sdk-source
+
+          cd sdk-source
+          git sparse-checkout set iPhoneOS9.3.5.sdk
+
+          test -d iPhoneOS9.3.5.sdk
+
           mkdir -p /home/runner/theos/sdks
 
-          curl -fL \
-            https://github.com/theos/sdks/archive/refs/heads/master.zip \
-            -o sdks.zip
+          cp -R iPhoneOS9.3.5.sdk \
+            /home/runner/theos/sdks/iPhoneOS9.3.sdk
 
-          unzip -q sdks.zip
+          cd ..
+          rm -rf sdk-source
 
-          test -d sdks-master/iPhoneOS9.3.sdk
-
-          cp -R sdks-master/iPhoneOS9.3.sdk \
-            /home/runner/theos/sdks/
-
-          rm -rf sdks.zip sdks-master
-
-      - name: Verify build environment
+      - name: Verify SDK
         run: |
-          echo "Checking SDK..."
-          test -d /home/runner/theos/sdks/iPhoneOS9.3.sdk
+          SDK=/home/runner/theos/sdks/iPhoneOS9.3.sdk
 
-          echo "Checking ARMv7 compiler..."
+          test -d "$SDK"
+          find "$SDK" -iname '*liblaunch*'
+
+          test -f "$SDK/usr/lib/system/liblaunch.tbd"
+
+          echo "SDK verification passed"
+
+      - name: Verify compiler
+        run: |
           /home/runner/theos/toolchain/linux/iphone/bin/clang --version
-
-          echo "Environment ready"
 
       - name: Build LockClock27
         env:
