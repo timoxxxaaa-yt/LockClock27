@@ -1,3 +1,4 @@
+
 name: Build LockClock27 DEB (iOS 9.3.5 armv7)
 
 on:
@@ -18,30 +19,73 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             git curl unzip xz-utils \
-            perl make python3 \
             fakeroot dpkg-dev \
+            perl make python3 \
             clang lld
 
       - name: Install Theos
         run: |
-          git clone --recursive https://github.com/theos/theos.git ~/theos
+          git clone --recursive --depth=1 \
+            https://github.com/theos/theos.git \
+            /home/runner/theos
+
+      - name: Install Linux iOS Toolchain
+        env:
+          THEOS: /home/runner/theos
+        run: |
+          mkdir -p "$THEOS/toolchain"
+
+          curl -fL \
+            https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz \
+            -o toolchain.tar.xz
+
+          tar -xJf toolchain.tar.xz -C "$THEOS/toolchain"
+
+          rm toolchain.tar.xz
+
+          test -x "$THEOS/toolchain/linux/iphone/bin/clang"
+          test -x "$THEOS/toolchain/linux/iphone/bin/clang++"
+
+          echo "LLVM toolchain installed successfully"
 
       - name: Install iOS 9.3 SDK
         run: |
-          mkdir -p ~/theos/sdks
+          mkdir -p /home/runner/theos/sdks
+
           curl -fL \
             https://github.com/theos/sdks/archive/refs/heads/master.zip \
             -o sdks.zip
+
           unzip -q sdks.zip
-          cp -R sdks-master/iPhoneOS9.3.sdk ~/theos/sdks/
+
+          test -d sdks-master/iPhoneOS9.3.sdk
+
+          cp -R sdks-master/iPhoneOS9.3.sdk \
+            /home/runner/theos/sdks/
+
           rm -rf sdks.zip sdks-master
 
-      - name: Build package
+      - name: Verify build environment
+        run: |
+          echo "Checking SDK..."
+          test -d /home/runner/theos/sdks/iPhoneOS9.3.sdk
+
+          echo "Checking ARMv7 compiler..."
+          /home/runner/theos/toolchain/linux/iphone/bin/clang --version
+
+          echo "Environment ready"
+
+      - name: Build LockClock27
         env:
           THEOS: /home/runner/theos
         run: |
           make clean
           make package FINALPACKAGE=1
+
+      - name: Verify DEB
+        run: |
+          ls -lh packages/*.deb
+          dpkg-deb --info packages/*.deb
 
       - name: Upload DEB artifact
         uses: actions/upload-artifact@v4
