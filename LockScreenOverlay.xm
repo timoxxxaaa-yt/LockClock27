@@ -52,6 +52,7 @@ static BOOL gUnlocking = NO;
 static BOOL gPasscodeVisible = NO;
 static BOOL gCameraVisible = NO;
 static BOOL gBootEnsureQueued = NO;
+static BOOL gOverlayEnabled = YES;
 
 static void LSEnsureOverlays(UIView *container);
 static void LSSetOverlaysHidden(BOOL hidden);
@@ -309,6 +310,7 @@ static void LSStartPressHomePulse(void) {
 }
 
 static void LSEnsureOverlays(UIView *container) {
+    if (!gOverlayEnabled) { LSSetOverlaysHidden(YES); return; }
     if (!container) return;
     if (!LSIsLockedNow() || gUnlocking || gCameraVisible || gPasscodeVisible) {
         LSSetOverlaysHidden(YES);
@@ -370,7 +372,7 @@ static void LSEnsureOverlays(UIView *container) {
 }
 
 static void LSQueueBootEnsure(void) {
-    if (gBootEnsureQueued) return;
+    if (!gOverlayEnabled || gBootEnsureQueued) return;
     gBootEnsureQueued = YES;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         gBootEnsureQueued = NO;
@@ -593,6 +595,7 @@ static void LSQueueBootEnsure(void) {
 %group LS18SpringBoardHooks
 %hook SpringBoard
 - (void)_menuButtonDown:(id)arg1 {
+    if (!gOverlayEnabled) { %orig; return; }
     SBLockScreenManager *manager = LSManager();
     SBBacklightController *backlight = [%c(SBBacklightController) sharedInstance];
     BOOL screenOn = backlight ? backlight.screenIsOn : YES;
@@ -692,6 +695,43 @@ static void LSQueueBootEnsure(void) {
 }
 %end
 %end
+
+
+void LS18SetEnabled(BOOL enabled) {
+    BOOL changed = (gOverlayEnabled != enabled);
+    gOverlayEnabled = enabled;
+    if (!enabled) {
+        LSSetOverlaysHidden(YES);
+    } else if (changed) {
+        LSQueueBootEnsure();
+    }
+}
+
+void LS18DateViewDidLayout(UIView *dateView) {
+    if (!dateView) return;
+    gDateView = dateView;
+    if (!gOverlayEnabled || !LSIsLockedNow() || gUnlocking || gCameraVisible || gPasscodeVisible) {
+        LSSetOverlaysHidden(YES);
+        return;
+    }
+    UIView *container = LSScreenContainer(dateView);
+    LSEnsureOverlays(container);
+    LSRepositionBattery(gLockVC ? gLockVC.view : container, dateView);
+}
+
+void LS18LockScreenDidLayout(UIView *lockView) {
+    if (!gOverlayEnabled || !lockView) {
+        LSSetOverlaysHidden(YES);
+        return;
+    }
+    if (gCameraVisible || gPasscodeVisible) {
+        LSSetOverlaysHidden(YES);
+        return;
+    }
+    UIView *container = LSScreenContainer(lockView);
+    LSEnsureOverlays(container);
+    LSRepositionBattery(gLockVC ? gLockVC.view : lockView, gDateView);
+}
 
 %ctor {
     @autoreleasepool {
