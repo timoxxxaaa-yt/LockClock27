@@ -115,11 +115,11 @@ jobs:
             echo "Date: $(date -Ru)"
             echo "MD5Sum:"
             for file in Packages Packages.gz; do
-              printf " %s %s %s\\n" "$(md5sum "$file" | cut -d' ' -f1)" "$(stat -c%s "$file")" "$file"
+              printf " %s %s %s\n" "$(md5sum "$file" | cut -d' ' -f1)" "$(stat -c%s "$file")" "$file"
             done
             echo "SHA256:"
             for file in Packages Packages.gz; do
-              printf " %s %s %s\\n" "$(sha256sum "$file" | cut -d' ' -f1)" "$(stat -c%s "$file")" "$file"
+              printf " %s %s %s\n" "$(sha256sum "$file" | cut -d' ' -f1)" "$(stat -c%s "$file")" "$file"
             done
           } > Release
           test -s Packages.gz
