@@ -1,16 +1,16 @@
 Package: com.timoxxxaaa.lockclock27
-Version: 1.0.2
+Version: 1.0.3
 Architecture: iphoneos-arm
 Maintainer: Timoxxxaaa
 Installed-Size: 156
 Depends: mobilesubstrate, preferenceloader
-Filename: debs/com.timoxxxaaa.lockclock27_1.0.2_iphoneos-arm.deb
-Size: 21068
-MD5sum: 6bc5d3350e121b3331ef385e79516ab7
-SHA1: 1528b8a84d46acaef6da51056ef7903863643309
-SHA256: 89ff9a42fe35154bc91222191c55597ab1312d4f09f6514ecfd7bd83398af816
+Filename: debs/com.timoxxxaaa.lockclock27_1.0.3_iphoneos-arm.deb
+Size: 21020
+MD5sum: 1341ec33e04b42f3a42972746de1b4dd
+SHA1: fa7f22057af07dc232e3ff6cdc47d99a0291ab7c
+SHA256: f76493539a5a3fe48e05504a1c94c90863b608dcc1b4563dae79c9575d3369bc
 Section: Tweaks
-Description: Часы экрана блокировки в стилях iOS 10 и iOS 27. Для стиля iOS 27 доступны настройка высоты и матовой прозрачности.
+Description: Customize the iOS 9 lock screen with modern clock styles, adjustable clock height and opacity, a custom lock icon, and additional lock screen interface elements.
 Author: Timoxxxaaa
-Name: LockClock
+Name: LockScreen Plus
 
