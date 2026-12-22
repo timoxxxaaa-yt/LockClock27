@@ -114,9 +114,13 @@ jobs:
             echo "Description: LockClock27 packages for legacy iOS devices"
             echo "Date: $(date -Ru)"
             echo "MD5Sum:"
-            md5sum Packages Packages.gz | awk '{printf " %s %s %s\\n", $1, $2, $2}'
+            for file in Packages Packages.gz; do
+              printf " %s %s %s\\n" "$(md5sum "$file" | cut -d' ' -f1)" "$(stat -c%s "$file")" "$file"
+            done
             echo "SHA256:"
-            sha256sum Packages Packages.gz | awk '{printf " %s %s %s\\n", $1, $2, $2}'
+            for file in Packages Packages.gz; do
+              printf " %s %s %s\\n" "$(sha256sum "$file" | cut -d' ' -f1)" "$(stat -c%s "$file")" "$file"
+            done
           } > Release
           test -s Packages.gz
           test -s Release
