@@ -73,6 +73,7 @@ jobs:
           /home/runner/theos/toolchain/linux/iphone/bin/clang --version
           /home/runner/theos/toolchain/linux/iphone/bin/clang++ --version
 
+      # Keep the armv7 package compatible with the iOS 7.0 deployment target.
       - name: Build LockClock27
         env:
           THEOS: /home/runner/theos
