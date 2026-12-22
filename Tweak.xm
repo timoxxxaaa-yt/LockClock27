@@ -24,6 +24,10 @@ static NSInteger kClockStyle = 4;
 static CGFloat kScaleX = 1.05;
 static CGFloat kScaleY = 3.10;
 static CGFloat kCustomAlpha = 0.45;
+static CGFloat kClockSize = 84.0;
+static NSInteger kFontWeight = 1;
+static NSInteger kClockColor = 0;
+static BOOL kBlurEnabled = YES;
 static CGFloat kTimeOffsetY = -30.0;
 static CGFloat kDateOffsetY = 87.0;
 static BOOL kDateAbove = YES;
@@ -37,12 +41,20 @@ static void LoadPreferences(void) {
         kScaleX = prefs[@"scaleX"] ? [prefs[@"scaleX"] floatValue] : 1.05;
         kScaleY = prefs[@"scaleY"] ? [prefs[@"scaleY"] floatValue] : 3.10;
         kCustomAlpha = prefs[@"customAlpha"] ? [prefs[@"customAlpha"] floatValue] : 0.45;
+        kClockSize = prefs[@"clockSize"] ? [prefs[@"clockSize"] floatValue] : 84.0;
+        kFontWeight = prefs[@"fontWeight"] ? [prefs[@"fontWeight"] integerValue] : 1;
+        kClockColor = prefs[@"clockColor"] ? [prefs[@"clockColor"] integerValue] : 0;
+        kBlurEnabled = prefs[@"blurEnabled"] ? [prefs[@"blurEnabled"] boolValue] : YES;
         kTimeOffsetY = prefs[@"timeOffsetY"] ? [prefs[@"timeOffsetY"] floatValue] : -30.0;
         kDateOffsetY = prefs[@"dateOffsetY"] ? [prefs[@"dateOffsetY"] floatValue] : 87.0;
         kDateAbove = prefs[@"dateAbove"] ? [prefs[@"dateAbove"] boolValue] : YES;
         kHideCameraGrabber = prefs[@"hideCamera"] ? [prefs[@"hideCamera"] boolValue] : NO;
     }
     if (kClockStyle != 0 && kClockStyle != 4) kClockStyle = 4;
+    kCustomAlpha = MIN(1.0, MAX(0.05, kCustomAlpha));
+    kClockSize = MIN(150.0, MAX(48.0, kClockSize));
+    kFontWeight = MIN(2, MAX(0, kFontWeight));
+    kClockColor = MIN(5, MAX(0, kClockColor));
     LS18SetEnabled(kEnabled);
 }
 
@@ -52,6 +64,17 @@ static UIFont *LCSystemFont(CGFloat size, CGFloat weight, NSString *fallbackName
     }
     UIFont *font = [UIFont fontWithName:fallbackName size:size];
     return font ?: [UIFont systemFontOfSize:size];
+}
+
+static UIColor *LCClockColor(void) {
+    switch (kClockColor) {
+        case 1: return [UIColor colorWithRed:0.55 green:0.78 blue:1.0 alpha:kCustomAlpha];
+        case 2: return [UIColor colorWithRed:0.72 green:0.62 blue:1.0 alpha:kCustomAlpha];
+        case 3: return [UIColor colorWithRed:1.0 green:0.72 blue:0.78 alpha:kCustomAlpha];
+        case 4: return [UIColor colorWithRed:0.72 green:1.0 blue:0.82 alpha:kCustomAlpha];
+        case 5: return [UIColor colorWithWhite:1.0 alpha:0.0];
+        default: return [UIColor colorWithWhite:1.0 alpha:kCustomAlpha];
+    }
 }
 
 static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
@@ -68,8 +91,8 @@ static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
 
     switch (kClockStyle) {
         case 0: // iOS 10
-            targetFont = [UIFont fontWithName:@"HelveticaNeue-UltraLight" size:78.0];
-            if (!targetFont) targetFont = [UIFont systemFontOfSize:78.0];
+            targetFont = [UIFont fontWithName:@"HelveticaNeue-UltraLight" size:kClockSize];
+            if (!targetFont) targetFont = [UIFont systemFontOfSize:kClockSize];
             targetColor = [UIColor colorWithWhite:1.0 alpha:0.95];
             timeView.layer.shadowColor = [UIColor blackColor].CGColor;
             timeView.layer.shadowOpacity = 0.25;
