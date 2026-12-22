@@ -1,5 +1,5 @@
 #import <UIKit/UIKit.h>
-// LockClock 1.2.1: author-style Solid Glass 27 clock rendering.
+// LockClock 1.2.2: reliable Solid Glass 27 clock rendering on legacy SpringBoard.
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 
@@ -35,6 +35,8 @@ static BOOL kHideCameraGrabber = NO;
 static char LCBaseCenterKey;
 static char LCLastCenterKey;
 static UILabel *gIOS27ClockLabel = nil;
+static __weak UIView *gIOS27TimeView = nil;
+static NSTimer *gIOS27ClockTimer = nil;
 
 static CGPoint LCNativeCenter(UIView *view) {
     CGPoint current = view.center;
@@ -77,26 +79,61 @@ static void LoadPreferences(void) {
     LS18SetEnabled(kEnabled);
 }
 
-static NSString *LCClockText(UIView *timeView) {
-    id value = nil;
-    @try { value = [timeView valueForKey:@"string"]; } @catch (NSException *e) {}
-    if ([value isKindOfClass:[NSString class]] && [value length]) return value;
-    if ([timeView.accessibilityLabel isKindOfClass:[NSString class]] && timeView.accessibilityLabel.length)
-        return timeView.accessibilityLabel;
-    for (UIView *sub in timeView.subviews) {
-        if ([sub isKindOfClass:[UILabel class]]) {
-            UILabel *label = (UILabel *)sub;
-            if (label.text.length) return label.text;
-            if (label.attributedText.length) return label.attributedText.string;
-        }
+static NSString *LCFormattedSystemTime(void) {
+    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+    formatter.locale = [NSLocale currentLocale];
+    formatter.timeZone = [NSTimeZone localTimeZone];
+    [formatter setLocalizedDateFormatFromTemplate:@"j:mm"];
+    return [formatter stringFromDate:[NSDate date]];
+}
+
+static NSString *LCClockTextFromView(UIView *view, NSUInteger depth) {
+    if (!view || depth > 5) return nil;
+    NSArray *keys = @[@"string", @"_string", @"text", @"_text"];
+    for (NSString *key in keys) {
+        id value = nil;
+        @try { value = [view valueForKey:key]; } @catch (NSException *e) {}
+        if ([value isKindOfClass:[NSString class]] && [value length] < 32)
+            return value;
+        if ([value isKindOfClass:[NSAttributedString class]] && [(NSAttributedString *)value length] < 32)
+            return [(NSAttributedString *)value string];
+    }
+    if ([view isKindOfClass:[UILabel class]]) {
+        UILabel *label = (UILabel *)view;
+        if (label.text.length && label.text.length < 32) return label.text;
+        if (label.attributedText.length && label.attributedText.length < 32) return label.attributedText.string;
+    }
+    NSString *accessibility = view.accessibilityLabel;
+    if (accessibility.length && accessibility.length < 32) return accessibility;
+    for (UIView *subview in view.subviews) {
+        NSString *text = LCClockTextFromView(subview, depth + 1);
+        if (text.length) return text;
     }
     return nil;
 }
 
+static NSString *LCClockText(UIView *timeView) {
+    NSString *text = LCClockTextFromView(timeView, 0);
+    return text.length ? text : LCFormattedSystemTime();
+}
+
+static void LCRefreshIOS27Clock(void) {
+    if (!gIOS27ClockLabel || gIOS27ClockLabel.hidden) return;
+    NSString *clockText = LCClockText(gIOS27TimeView);
+    if (!clockText.length) return;
+    UIFont *font = [UIFont fontWithName:@"HelveticaNeue-Thin" size:100.0];
+    if (!font) font = [UIFont systemFontOfSize:100.0];
+    NSDictionary *attributes = @{
+        NSFontAttributeName: font,
+        NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.23],
+        NSStrokeColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.82],
+        NSStrokeWidthAttributeName: @(-1.35)
+    };
+    gIOS27ClockLabel.attributedText = [[NSAttributedString alloc] initWithString:clockText attributes:attributes];
+}
+
 static void LCApplyIOS27AuthorStyle(UIView *container, UIView *timeView, UIView *dateView) {
     if (!container || !timeView) return;
-    NSString *clockText = LCClockText(timeView);
-    if (!clockText.length) return;
 
     if (!gIOS27ClockLabel) {
         gIOS27ClockLabel = [[UILabel alloc] initWithFrame:CGRectZero];
@@ -109,25 +146,27 @@ static void LCApplyIOS27AuthorStyle(UIView *container, UIView *timeView, UIView 
         gIOS27ClockLabel.userInteractionEnabled = NO;
         gIOS27ClockLabel.clipsToBounds = NO;
     }
+    gIOS27TimeView = timeView;
     if (gIOS27ClockLabel.superview != container) [container addSubview:gIOS27ClockLabel];
     if (dateView && dateView.superview == container) [container bringSubviewToFront:dateView];
     [container bringSubviewToFront:gIOS27ClockLabel];
 
-    UIFont *font = [UIFont fontWithName:@"HelveticaNeue-Thin" size:100.0];
-    if (!font) font = [UIFont systemFontOfSize:100.0];
-    NSDictionary *attributes = @{
-        NSFontAttributeName: font,
-        NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.23],
-        NSStrokeColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.82],
-        NSStrokeWidthAttributeName: @(-1.35)
-    };
-    gIOS27ClockLabel.attributedText = [[NSAttributedString alloc] initWithString:clockText attributes:attributes];
+    LCRefreshIOS27Clock();
+    if (!gIOS27ClockTimer) {
+        gIOS27ClockTimer = [NSTimer scheduledTimerWithTimeInterval:1.0
+                                                            target:[NSBlockOperation blockOperationWithBlock:^{ LCRefreshIOS27Clock(); }]
+                                                          selector:@selector(main)
+                                                          userInfo:nil
+                                                           repeats:YES];
+    }
 
     CGFloat width = CGRectGetWidth(container.bounds);
     CGFloat height = 116.0;
     CGPoint nativeCenter = LCNativeCenter(timeView);
+    if (timeView.superview && timeView.superview != container)
+        nativeCenter = [timeView.superview convertPoint:nativeCenter toView:container];
     CGFloat centerY = nativeCenter.y + kIOS27TimeOffsetY;
-    gIOS27ClockLabel.frame = CGRectMake(8.0, centerY - height * 0.5, width - 16.0, height);
+    gIOS27ClockLabel.frame = CGRectMake(8.0, centerY - height * 0.5, MAX(1.0, width - 16.0), height);
     gIOS27ClockLabel.hidden = NO;
     gIOS27ClockLabel.alpha = 1.0;
     timeView.hidden = YES;
@@ -141,6 +180,10 @@ static void LCApplyIOS27AuthorStyle(UIView *container, UIView *timeView, UIView 
 
     Ivar timeIvar = class_getInstanceVariable([self class], "_timeLabel");
     Ivar dateIvar = class_getInstanceVariable([self class], "_dateLabel");
+    for (Class cls = class_getSuperclass([self class]); cls && !timeIvar; cls = class_getSuperclass(cls))
+        timeIvar = class_getInstanceVariable(cls, "_timeLabel");
+    for (Class cls = class_getSuperclass([self class]); cls && !dateIvar; cls = class_getSuperclass(cls))
+        dateIvar = class_getInstanceVariable(cls, "_dateLabel");
 
     UIView *timeView = timeIvar ? object_getIvar(self, timeIvar) : nil;
     UIView *dateView = dateIvar ? object_getIvar(self, dateIvar) : nil;
@@ -148,6 +191,7 @@ static void LCApplyIOS27AuthorStyle(UIView *container, UIView *timeView, UIView 
     if (!kEnabled) {
         if (timeView) { timeView.hidden = NO; timeView.transform = CGAffineTransformIdentity; }
         if (gIOS27ClockLabel) gIOS27ClockLabel.hidden = YES;
+        gIOS27TimeView = nil;
         LS18DateViewDidLayout(self);
         return;
     }
