@@ -47,13 +47,19 @@ static UIColor *LCClockColor(void) {
 
 static NSDictionary *LCDefaultProfileValues(NSInteger style) {
     switch (style) {
-        case 0: // iOS 7
+        case 0: // iOS 9
             return @{
                 @"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @0.0,
                 @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
                 @"timeOffsetY": @0.0, @"dateOffsetY": @0.0
             };
-        case 1: // iOS 16, migrated from the user's tuned iOS 18 profile
+        case 1: // iOS 15
+            return @{
+                @"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @0.25,
+                @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
+                @"timeOffsetY": @0.0, @"dateOffsetY": @0.0
+            };
+        case 2: // iOS 18, preserve the tuned legacy profile
             return @{
                 @"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @1.0,
                 @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
@@ -83,21 +89,21 @@ static void LoadPreferences(void) {
     kEnabled = prefs[@"enabled"] ? [prefs[@"enabled"] boolValue] : YES;
     kLS18Enabled = prefs[@"lockScreen18Enabled"] ? [prefs[@"lockScreen18Enabled"] boolValue] : YES;
     kClockStyle = prefs[@"clockStyle"] ? [prefs[@"clockStyle"] integerValue] : 4;
-    if (kClockStyle != 0 && kClockStyle != 1 && kClockStyle != 3 && kClockStyle != 4) kClockStyle = 4;
+    if (kClockStyle < 0 || kClockStyle > 4) kClockStyle = 4;
     kHideCameraGrabber = prefs[@"hideCamera"] ? [prefs[@"hideCamera"] boolValue] : NO;
 
     NSDictionary *profiles = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? prefs[@"profiles"] : nil;
     if (!profiles) {
         // Migrate old shared values into the currently selected profile only.
         // Other generations receive their own defaults and can no longer overwrite it.
-        NSArray *styles = @[@0, @1, @3, @4];
+        NSArray *styles = @[@0, @1, @2, @3, @4];
         NSArray *keys = @[@"clockSize", @"clockHeight", @"fontWeight", @"glassTransparency",
                           @"customAlpha", @"clockColor", @"glassEffect", @"timeOffsetY", @"dateOffsetY"];
         NSMutableDictionary *migrated = [NSMutableDictionary dictionary];
         for (NSNumber *styleNumber in styles) {
             NSInteger style = [styleNumber integerValue];
             NSMutableDictionary *values = [LCDefaultProfileValues(style) mutableCopy];
-            if (style == kClockStyle) {
+            if (style == 2) {
                 for (NSString *key in keys) {
                     if (prefs[key]) values[key] = prefs[key];
                 }
@@ -107,6 +113,16 @@ static void LoadPreferences(void) {
         prefs[@"profiles"] = migrated;
         [prefs writeToFile:path atomically:YES];
         profiles = migrated;
+    } else if (!profiles[@"2"]) {
+        // The earlier four-profile build called the tuned iOS 18 profile "iOS 16".
+        // Move those values into the restored iOS 18 slot, then give iOS 15 its own defaults.
+        NSMutableDictionary *updatedProfiles = [profiles mutableCopy];
+        NSDictionary *oldIOS16 = [profiles[@"1"] isKindOfClass:[NSDictionary class]] ? profiles[@"1"] : nil;
+        updatedProfiles[@"2"] = oldIOS16 ?: LCDefaultProfileValues(2);
+        updatedProfiles[@"1"] = LCDefaultProfileValues(1);
+        prefs[@"profiles"] = updatedProfiles;
+        [prefs writeToFile:path atomically:YES];
+        profiles = updatedProfiles;
     }
 
     NSString *profileKey = [NSString stringWithFormat:@"%ld", (long)kClockStyle];
@@ -167,14 +183,19 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
     UIFont *targetFont = nil;
 
     switch (kClockStyle) {
-        case 0: // iOS 7
+        case 0: // iOS 9
             targetFont = [UIFont fontWithName:@"HelveticaNeue-UltraLight" size:78.0 * kClockSize];
             if (!targetFont) targetFont = [UIFont systemFontOfSize:78.0 * kClockSize];
             alpha = MAX(0.75, kCustomAlpha);
             glassShadowOpacity = 0.12;
             glassShadowRadius = 2.0;
             break;
-        case 1: // iOS 16
+        case 1: // iOS 15
+            targetFont = LCClockFont(84.0, @"HelveticaNeue-Medium");
+            glassShadowOpacity = 0.16;
+            glassShadowRadius = 2.5;
+            break;
+        case 2: // iOS 18
             targetFont = LCClockFont(95.0, @"HelveticaNeue-Bold");
             glassShadowOpacity = 0.16;
             glassShadowRadius = 2.5;
