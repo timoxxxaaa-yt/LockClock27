@@ -58,7 +58,7 @@ static void LoadPreferences(void) {
         kDateAbove = prefs[@"dateAbove"] ? [prefs[@"dateAbove"] boolValue] : YES;
         kHideCameraGrabber = prefs[@"hideCamera"] ? [prefs[@"hideCamera"] boolValue] : NO;
     }
-    if (kClockStyle != 0 && kClockStyle != 4) kClockStyle = 4;
+    if (kClockStyle != 0 && kClockStyle != 1 && kClockStyle != 3 && kClockStyle != 4) kClockStyle = 4;
     kClockSize = MIN(1.8, MAX(0.8, kClockSize));
     kClockHeight = MIN(4.0, MAX(1.0, kClockHeight));
     kFontWeight = MIN(1.0, MAX(0.0, kFontWeight));
@@ -98,12 +98,18 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
     UIFont *targetFont = nil;
 
     switch (kClockStyle) {
-        case 0:
+        case 0: // iOS 7
             targetFont = [UIFont fontWithName:@"HelveticaNeue-UltraLight" size:78.0 * kClockSize];
             if (!targetFont) targetFont = [UIFont systemFontOfSize:78.0 * kClockSize];
             alpha = MAX(0.75, kCustomAlpha);
             break;
-        case 4:
+        case 1: // iOS 16
+            targetFont = LCClockFont(95.0, @"HelveticaNeue-Bold");
+            break;
+        case 3: // iOS 26
+            targetFont = LCClockFont(84.0, @"HelveticaNeue-Medium");
+            break;
+        case 4: // iOS 27
         default:
             targetFont = LCClockFont(84.0, @"HelveticaNeue-Medium");
             break;
