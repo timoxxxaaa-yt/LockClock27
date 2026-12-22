@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+// LockClock 1.2.1: author-style Solid Glass 27 clock rendering.
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 
