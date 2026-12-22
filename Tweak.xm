@@ -195,7 +195,7 @@ static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
     // iOS 27 uses independent LockClock settings, never Hotdog calibration values.
     if (kClockStyle == 4) {
         timeView.clipsToBounds = NO;
-        timeView.transform = CGAffineTransformIdentity
+        timeView.transform = CGAffineTransformIdentity;
         LCApplyCenter(timeView, CGPointMake(CGRectGetMidX(self.bounds),
                                             nativeTimeCenter.y + kIOS27TimeOffsetY));
         if (dateView) {
