@@ -17,22 +17,61 @@
 
 static BOOL kEnabled = YES;
 static NSInteger kClockStyle = 3;
+static NSInteger kFontWeight = 3;
+static NSInteger kClockColor = 0;
+static BOOL kGlassEffect = YES;
 static CGFloat kScaleX = 1.05;
 static CGFloat kScaleY = 3.10;
 static CGFloat kCustomAlpha = 0.45;
 static BOOL kDateAbove = YES;
 static BOOL kHideCameraGrabber = NO;
 
+static SBFLockScreenDateView *activeDateView = nil;
+
 static void LoadPreferences() {
     NSDictionary *prefs = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/Library/Preferences/com.timofey.lockclock27.plist"];
     if (!prefs) return;
     kEnabled = prefs[@"enabled"] ? [prefs[@"enabled"] boolValue] : YES;
     kClockStyle = prefs[@"clockStyle"] ? [prefs[@"clockStyle"] integerValue] : 3;
+    kFontWeight = prefs[@"fontWeight"] ? [prefs[@"fontWeight"] integerValue] : 3;
+    kClockColor = prefs[@"clockColor"] ? [prefs[@"clockColor"] integerValue] : 0;
+    kGlassEffect = prefs[@"glassEffect"] ? [prefs[@"glassEffect"] boolValue] : YES;
     kScaleX = prefs[@"scaleX"] ? [prefs[@"scaleX"] floatValue] : 1.05;
     kScaleY = prefs[@"scaleY"] ? [prefs[@"scaleY"] floatValue] : 3.10;
     kCustomAlpha = prefs[@"customAlpha"] ? [prefs[@"customAlpha"] floatValue] : 0.45;
     kDateAbove = prefs[@"dateAbove"] ? [prefs[@"dateAbove"] boolValue] : YES;
     kHideCameraGrabber = prefs[@"hideCamera"] ? [prefs[@"hideCamera"] boolValue] : NO;
+}
+
+static UIColor *GetBaseColorForIndex(NSInteger index) {
+    switch (index) {
+        case 1: return [UIColor colorWithRed:0.35 green:0.78 blue:0.98 alpha:1.0];
+        case 2: return [UIColor colorWithRed:0.75 green:0.52 blue:0.98 alpha:1.0];
+        case 3: return [UIColor colorWithRed:0.98 green:0.45 blue:0.65 alpha:1.0];
+        case 4: return [UIColor colorWithRed:0.98 green:0.75 blue:0.30 alpha:1.0];
+        case 5: return [UIColor colorWithRed:0.40 green:0.92 blue:0.65 alpha:1.0];
+        case 6: return [UIColor colorWithWhite:0.12 alpha:1.0];
+        default: return [UIColor whiteColor];
+    }
+}
+
+static UIFont *GetFontForWeight(NSInteger weightIndex, CGFloat size) {
+    if ([UIFont respondsToSelector:@selector(systemFontOfSize:weight:)]) {
+        CGFloat weight = UIFontWeightMedium;
+        switch (weightIndex) {
+            case 0: weight = UIFontWeightUltraLight; break;
+            case 1: weight = UIFontWeightThin; break;
+            case 2: weight = UIFontWeightLight; break;
+            case 3: weight = UIFontWeightRegular; break;
+            case 4: weight = UIFontWeightMedium; break;
+            case 5: weight = UIFontWeightSemibold; break;
+            case 6: weight = UIFontWeightBold; break;
+            case 7: weight = UIFontWeightHeavy; break;
+            default: weight = UIFontWeightMedium; break;
+        }
+        return [UIFont systemFontOfSize:size weight:weight];
+    }
+    return (weightIndex >= 5) ? [UIFont boldSystemFontOfSize:size] : [UIFont systemFontOfSize:size];
 }
 
 static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
@@ -44,69 +83,46 @@ static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
     timeView.layer.shadowOffset = CGSizeZero;
     timeView.alpha = 1.0;
 
-    UIFont *targetFont = nil;
-    UIColor *targetColor = [UIColor whiteColor];
+    CGFloat fontSize = (kClockStyle == 3 || kClockStyle == 4) ? 84.0 : 80.0;
+    UIFont *targetFont = GetFontForWeight(kFontWeight, fontSize);
+    UIColor *baseColor = GetBaseColorForIndex(kClockColor);
+    UIColor *targetColor = baseColor;
 
     switch (kClockStyle) {
         case 0: {
-            if ([UIFont respondsToSelector:@selector(systemFontOfSize:weight:)]) {
-                targetFont = [UIFont systemFontOfSize:78.0 weight:UIFontWeightUltraLight];
-            } else {
-                targetFont = [UIFont fontWithName:@"HelveticaNeue-UltraLight" size:78.0];
-            }
-            targetColor = [UIColor colorWithWhite:1.0 alpha:0.95];
+            targetColor = [baseColor colorWithAlphaComponent:0.95];
             timeView.layer.shadowColor = [UIColor blackColor].CGColor;
             timeView.layer.shadowOpacity = 0.25;
             timeView.layer.shadowRadius = 3.0;
             break;
         }
         case 1: {
-            if ([UIFont respondsToSelector:@selector(systemFontOfSize:weight:)]) {
-                targetFont = [UIFont systemFontOfSize:82.0 weight:UIFontWeightBold];
-            } else {
-                targetFont = [UIFont boldSystemFontOfSize:82.0];
-            }
-            targetColor = [UIColor colorWithWhite:1.0 alpha:0.96];
+            targetColor = [baseColor colorWithAlphaComponent:0.96];
             timeView.layer.shadowColor = [UIColor blackColor].CGColor;
             timeView.layer.shadowOpacity = 0.30;
             timeView.layer.shadowRadius = 4.0;
             break;
         }
         case 2: {
-            if ([UIFont respondsToSelector:@selector(systemFontOfSize:weight:)]) {
-                targetFont = [UIFont systemFontOfSize:82.0 weight:UIFontWeightSemibold];
-            } else {
-                targetFont = [UIFont boldSystemFontOfSize:82.0];
-            }
-            targetColor = [UIColor colorWithWhite:1.0 alpha:0.55];
-            timeView.layer.compositingFilter = @"plusL";
-            timeView.layer.shadowColor = [UIColor whiteColor].CGColor;
+            targetColor = [baseColor colorWithAlphaComponent:0.55];
+            if (kGlassEffect) timeView.layer.compositingFilter = @"plusL";
+            timeView.layer.shadowColor = baseColor.CGColor;
             timeView.layer.shadowOpacity = 0.35;
             timeView.layer.shadowRadius = 6.0;
             break;
         }
         case 3: {
-            if ([UIFont respondsToSelector:@selector(systemFontOfSize:weight:)]) {
-                targetFont = [UIFont systemFontOfSize:84.0 weight:UIFontWeightMedium];
-            } else {
-                targetFont = [UIFont systemFontOfSize:84.0];
-            }
-            targetColor = [UIColor colorWithWhite:1.0 alpha:0.32];
-            timeView.layer.compositingFilter = @"plusL";
-            timeView.layer.shadowColor = [UIColor colorWithWhite:1.0 alpha:0.9].CGColor;
+            targetColor = [baseColor colorWithAlphaComponent:0.32];
+            if (kGlassEffect) timeView.layer.compositingFilter = @"plusL";
+            timeView.layer.shadowColor = [baseColor colorWithAlphaComponent:0.9].CGColor;
             timeView.layer.shadowOpacity = 0.75;
             timeView.layer.shadowRadius = 1.5;
             break;
         }
         case 4: {
-            if ([UIFont respondsToSelector:@selector(systemFontOfSize:weight:)]) {
-                targetFont = [UIFont systemFontOfSize:84.0 weight:UIFontWeightSemibold];
-            } else {
-                targetFont = [UIFont boldSystemFontOfSize:84.0];
-            }
-            targetColor = [UIColor colorWithWhite:1.0 alpha:kCustomAlpha];
-            timeView.layer.compositingFilter = @"plusL";
-            timeView.layer.shadowColor = [UIColor colorWithWhite:1.0 alpha:0.8].CGColor;
+            targetColor = [baseColor colorWithAlphaComponent:kCustomAlpha];
+            if (kGlassEffect) timeView.layer.compositingFilter = @"plusL";
+            timeView.layer.shadowColor = [baseColor colorWithAlphaComponent:0.8].CGColor;
             timeView.layer.shadowOpacity = 0.45;
             timeView.layer.shadowRadius = 4.0;
             break;
@@ -119,8 +135,8 @@ static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
         if (targetFont) timeLabel.font = targetFont;
         timeLabel.textColor = targetColor;
     } else if ([timeView respondsToSelector:@selector(setFont:)] && [timeView respondsToSelector:@selector(setTextColor:)]) {
-        if (targetFont) [(SBUILegibilityLabel *)timeView setFont:targetFont];
-        [(SBUILegibilityLabel *)timeView setTextColor:targetColor];
+        if (targetFont) [timeView performSelector:@selector(setFont:) withObject:targetFont];
+        [timeView performSelector:@selector(setTextColor:) withObject:targetColor];
     }
 }
 
@@ -128,6 +144,7 @@ static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
 
 - (void)layoutSubviews {
     %orig;
+    activeDateView = self;
     LoadPreferences();
     if (!kEnabled) return;
 
@@ -224,6 +241,12 @@ static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
 
 static void PreferencesChangedCallback(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef userInfo) {
     LoadPreferences();
+    if (activeDateView) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [activeDateView setNeedsLayout];
+            [activeDateView layoutIfNeeded];
+        });
+    }
 }
 
 %ctor {
