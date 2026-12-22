@@ -32,6 +32,29 @@ static CGFloat kIOS27DateOffsetY = 42.0;
 static BOOL kDateAbove = YES;
 static BOOL kHideCameraGrabber = NO;
 
+static char LCBaseCenterKey;
+static char LCLastCenterKey;
+
+static CGPoint LCNativeCenter(UIView *view) {
+    CGPoint current = view.center;
+    NSValue *baseValue = objc_getAssociatedObject(view, &LCBaseCenterKey);
+    NSValue *lastValue = objc_getAssociatedObject(view, &LCLastCenterKey);
+    if (!baseValue || (lastValue &&
+        (fabs(current.x - lastValue.CGPointValue.x) > 0.5 ||
+         fabs(current.y - lastValue.CGPointValue.y) > 0.5))) {
+        baseValue = [NSValue valueWithCGPoint:current];
+        objc_setAssociatedObject(view, &LCBaseCenterKey, baseValue, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return baseValue.CGPointValue;
+}
+
+static void LCApplyCenter(UIView *view, CGPoint center) {
+    view.center = center;
+    objc_setAssociatedObject(view, &LCLastCenterKey,
+                             [NSValue valueWithCGPoint:center],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 static void LoadPreferences(void) {
     NSDictionary *prefs = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/Library/Preferences/com.timofey.lockclock27.plist"];
     if (prefs) {
@@ -174,25 +197,25 @@ static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
 
     ApplyClockVisualStyle(timeView, innerTimeLabel);
 
-    CGFloat originalTimeY = timeView.center.y;
-    CGFloat originalDateY = dateView ? dateView.center.y : 0.0;
+    CGPoint nativeTimeCenter = LCNativeCenter(timeView);
+    CGPoint nativeDateCenter = dateView ? LCNativeCenter(dateView) : CGPointZero;
 
     // Each profile owns its geometry. iOS 10 keeps SpringBoard's native layout;
     // iOS 27 uses independent LockClock settings, never Hotdog calibration values.
     if (kClockStyle == 4) {
         timeView.clipsToBounds = NO;
         timeView.transform = CGAffineTransformMakeScale(1.0, kIOS27ScaleY);
-        timeView.center = CGPointMake(CGRectGetMidX(self.bounds),
-                                      originalTimeY + kIOS27TimeOffsetY);
+        LCApplyCenter(timeView, CGPointMake(CGRectGetMidX(self.bounds),
+                                            nativeTimeCenter.y + kIOS27TimeOffsetY));
         if (dateView) {
-            dateView.center = CGPointMake(CGRectGetMidX(self.bounds),
-                                          originalDateY + kIOS27DateOffsetY);
+            LCApplyCenter(dateView, CGPointMake(CGRectGetMidX(self.bounds),
+                                                nativeDateCenter.y + kIOS27DateOffsetY));
         }
     } else {
         timeView.transform = CGAffineTransformIdentity;
-        timeView.center = CGPointMake(CGRectGetMidX(self.bounds), originalTimeY);
+        LCApplyCenter(timeView, CGPointMake(CGRectGetMidX(self.bounds), nativeTimeCenter.y));
         if (dateView) {
-            dateView.center = CGPointMake(CGRectGetMidX(self.bounds), originalDateY);
+            LCApplyCenter(dateView, CGPointMake(CGRectGetMidX(self.bounds), nativeDateCenter.y));
         }
     }
 
