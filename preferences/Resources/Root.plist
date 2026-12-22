@@ -62,7 +62,7 @@
       <key>min</key><real>0.1</real>
       <key>max</key><real>1.0</real>
       <key>showValue</key><true/>
-      <key>label</key><string>Матovость / прозрачность</string>
+      <key>label</key><string>Матовая прозрачность</string>
       <key>PostNotification</key><string>com.timofey.lockclock27/ReloadPrefs</string>
     </dict>
     <dict>
