@@ -1,4 +1,5 @@
 #import "LC27RootListController.h"
+#import <Preferences/PSSpecifier.h>
 #import <spawn.h>
 #import <QuartzCore/QuartzCore.h>
 #import <math.h>
