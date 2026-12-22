@@ -110,6 +110,7 @@ jobs:
           # Keep the existing repository endpoint working.
           mkdir -p apt-repo/debs
           cp packages/*.deb apt-repo/debs/
+          cp CydiaIcon.png apt-repo/CydiaIcon.png
           cd apt-repo
           dpkg-scanpackages -m debs /dev/null > Packages
           gzip -9c Packages > Packages.gz
@@ -135,6 +136,7 @@ jobs:
 
           # Publish the same APT index under /repo/ as requested.
           mkdir -p repo/debs
+          cp CydiaIcon.png repo/CydiaIcon.png
           cp Packages Packages.gz Packages.bz2 Release repo/
           cp debs/*.deb repo/debs/
           test -s Packages.gz
