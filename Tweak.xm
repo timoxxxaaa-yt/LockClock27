@@ -146,47 +146,6 @@ static void LCRefreshIOS27Clock(void) {
     gIOS27ClockLabel.attributedText = [[NSAttributedString alloc] initWithString:clockText attributes:attributes];
 }
 
-static void LCApplyIOS27AuthorStyle(UIView *container, UIView *timeView, UIView *dateView) {
-    if (!container || !timeView) return;
-
-    if (!gIOS27ClockLabel) {
-        gIOS27ClockLabel = [[UILabel alloc] initWithFrame:CGRectZero];
-        gIOS27ClockLabel.backgroundColor = [UIColor clearColor];
-        gIOS27ClockLabel.textAlignment = NSTextAlignmentCenter;
-        gIOS27ClockLabel.numberOfLines = 1;
-        gIOS27ClockLabel.adjustsFontSizeToFitWidth = YES;
-        gIOS27ClockLabel.minimumScaleFactor = 0.72;
-        gIOS27ClockLabel.baselineAdjustment = UIBaselineAdjustmentAlignCenters;
-        gIOS27ClockLabel.userInteractionEnabled = NO;
-        gIOS27ClockLabel.clipsToBounds = NO;
-    }
-    gIOS27TimeView = timeView;
-    if (gIOS27ClockLabel.superview != container) [container addSubview:gIOS27ClockLabel];
-    if (dateView && dateView.superview == container) [container bringSubviewToFront:dateView];
-    [container bringSubviewToFront:gIOS27ClockLabel];
-
-    LCRefreshIOS27Clock();
-    if (!gIOS27ClockTimer) {
-        if (!gIOS27ClockTimerTarget) gIOS27ClockTimerTarget = [[LC27ClockTimerTarget alloc] init];
-        gIOS27ClockTimer = [NSTimer scheduledTimerWithTimeInterval:1.0
-                                                            target:gIOS27ClockTimerTarget
-                                                          selector:@selector(refreshClock:)
-                                                          userInfo:nil
-                                                           repeats:YES];
-    }
-
-    CGFloat width = CGRectGetWidth(container.bounds);
-    CGFloat height = 116.0;
-    CGPoint nativeCenter = LCNativeCenter(timeView);
-    if (timeView.superview && timeView.superview != container)
-        nativeCenter = [timeView.superview convertPoint:nativeCenter toView:container];
-    CGFloat centerY = nativeCenter.y + kIOS27TimeOffsetY;
-    gIOS27ClockLabel.frame = CGRectMake(8.0, centerY - height * 0.5, MAX(1.0, width - 16.0), height);
-    gIOS27ClockLabel.hidden = NO;
-    gIOS27ClockLabel.alpha = 1.0;
-    timeView.hidden = YES;
-}
-
 %hook SBFLockScreenDateView
 
 - (void)layoutSubviews {
