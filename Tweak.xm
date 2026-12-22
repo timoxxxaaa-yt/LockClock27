@@ -30,7 +30,6 @@ static NSInteger kClockColor = 0;
 static BOOL kGlassEffect = YES;
 static CGFloat kTimeOffsetY = -30.0;
 static CGFloat kDateOffsetY = 87.0;
-static BOOL kDateAbove = YES;
 static BOOL kHideCameraGrabber = NO;
 static __weak SBFLockScreenDateView *activeDateView = nil;
 static char kLCOriginalViewStateKey;
