@@ -397,24 +397,6 @@ static void LSQueueBootEnsure(void) {
 %end
 %end
 
-%group LS18SliderHooks
-%hook SBLockScreenSliderView
-- (void)layoutSubviews {
-    %orig;
-    self.hidden = YES;
-    self.alpha = 0.0;
-    self.userInteractionEnabled = NO;
-    LSDisableSliderContainer(self);
-}
-- (void)didMoveToWindow {
-    %orig;
-    self.hidden = YES;
-    self.alpha = 0.0;
-    self.userInteractionEnabled = NO;
-    LSDisableSliderContainer(self);
-}
-%end
-%end
 
 
 
@@ -629,7 +611,6 @@ void LS18LockScreenDidLayout(UIView *lockView) {
         %init(LS18ControllerHooks);
         %init(LS18SpringBoardHooks);
         if (NSClassFromString(@"_UIGlintyStringView")) %init(LS18GlintyHooks);
-        if (NSClassFromString(@"SBLockScreenSliderView")) %init(LS18SliderHooks);
         if (NSClassFromString(@"SBLockScreenCameraController")) %init(LS18CameraHooks);
         if (NSClassFromString(@"SBLockScreenPasscodeView")) %init(LS18PasscodeViewHooks);
         if (NSClassFromString(@"SBUIPasscodeLockViewWithKeypad")) %init(LS18KeypadPasscodeHooks);
