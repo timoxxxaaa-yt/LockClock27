@@ -1,0 +1,13 @@
+"Lock screen appearance" = "Оформление экрана блокировки";
+"Enable LockClock" = "Включить LockClock";
+"Clock style" = "Стиль часов";
+"Profile" = "Профиль";
+"Clock position" = "Положение часов";
+"Offsets are applied to the native clock and date positions." = "Смещения применяются относительно исходного положения времени и даты.";
+"Time vertical position" = "Положение времени по вертикали";
+"Date vertical position" = "Положение даты по вертикали";
+"iOS 27 clock appearance" = "Оформление часов iOS 27";
+"These controls affect the iOS 27 clock profile." = "Эти параметры меняют только часы в стиле iOS 27.";
+"Clock height" = "Высота часов";
+"Matte opacity" = "Матовая прозрачность";
+"Respring" = "Перезапустить SpringBoard";
