@@ -5,12 +5,12 @@ Codename: stable
 Architectures: iphoneos-arm
 Components: main
 Description: LockClock packages for legacy iOS devices
-Date: Tue, 22 Dec 2026 16:14:25 +0000
+Date: Tue, 22 Dec 2026 16:46:42 +0000
 MD5Sum:
- e417fa5585b9de25445b16863bb0d082 2124 main/binary-iphoneos-arm/Packages
- fd6390969c7c2427a13db914fd4158b2 705 main/binary-iphoneos-arm/Packages.gz
- bc9248441ebeb62f6d3c169637362174 829 main/binary-iphoneos-arm/Packages.bz2
+ 9062f4fdc3b7d84cb85824de21bd1109 2655 main/binary-iphoneos-arm/Packages
+ 670ad1092cc8170b050eea007b0ed571 815 main/binary-iphoneos-arm/Packages.gz
+ e3a0b84ec7a6b642093fc3a8257e64bd 998 main/binary-iphoneos-arm/Packages.bz2
 SHA256:
- 3be3feef14586d0ae19f33af89a342e916773c0a5cac07e59ab0f69ee2e65b34 2124 main/binary-iphoneos-arm/Packages
- cd1e3a6bec2a8b2e0bd35e0b74fc158dc843f071390cdb81e63cbd7c52ed372e 705 main/binary-iphoneos-arm/Packages.gz
- b26f4420b5ccc380ff973914dd4cb780fc19dccf442781cc9351a5ad581148fa 829 main/binary-iphoneos-arm/Packages.bz2
+ c5cee7ba76ebb4089aa3f511b4172964d29f335329fdcdf3d02b1aff80271457 2655 main/binary-iphoneos-arm/Packages
+ 80148afb3b048e0ae9e66af5f4342819bcb423b49df2de8cfe444c96b92699a7 815 main/binary-iphoneos-arm/Packages.gz
+ c5402b7d693dec7284a07921dd2e4d74b0aed399603a11800849b6db723179c4 998 main/binary-iphoneos-arm/Packages.bz2
