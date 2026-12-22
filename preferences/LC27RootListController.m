@@ -17,6 +17,35 @@ static UIFont *LC27SystemFont(CGFloat size, CGFloat weight) {
     return font ?: [UIFont systemFontOfSize:size];
 }
 
+static NSString * const LC27PreferencesPath = @"/var/mobile/Library/Preferences/com.timofey.lockclock27.plist";
+
+static NSDictionary *LC27DefaultProfileValues(NSInteger style) {
+    switch (style) {
+        case 0:
+            return @{@"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @0.0,
+                     @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
+                     @"timeOffsetY": @0.0, @"dateOffsetY": @0.0};
+        case 1:
+            return @{@"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @1.0,
+                     @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
+                     @"timeOffsetY": @-30.0, @"dateOffsetY": @87.0};
+        case 3:
+            return @{@"clockSize": @1.0, @"clockHeight": @2.0, @"fontWeight": @0.55,
+                     @"glassTransparency": @65.0, @"clockColor": @0, @"glassEffect": @YES,
+                     @"timeOffsetY": @0.0, @"dateOffsetY": @0.0};
+        case 4:
+        default:
+            return @{@"clockSize": @1.30, @"clockHeight": @4.0, @"fontWeight": @0.55,
+                     @"glassTransparency": @100.0, @"clockColor": @0, @"glassEffect": @YES,
+                     @"timeOffsetY": @0.0, @"dateOffsetY": @0.0};
+    }
+}
+
+static NSDictionary *LC27ReadPreferences(void) {
+    NSDictionary *prefs = [NSDictionary dictionaryWithContentsOfFile:LC27PreferencesPath];
+    return prefs ?: @{};
+}
+
 @interface LC27RootListController ()
 @property (nonatomic, strong) UIView *clockPreview;
 @property (nonatomic, strong) UILabel *previewDateLabel;
@@ -40,6 +69,73 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     }
     return _specifiers;
 }
+
+- (id)readPreferenceValue:(PSSpecifier *)specifier {
+    NSString *key = [specifier propertyForKey:@"key"];
+    if (!key.length) return nil;
+
+    NSDictionary *prefs = LC27ReadPreferences();
+    if ([key isEqualToString:@"enabled"] || [key isEqualToString:@"clockStyle"] || [key isEqualToString:@"hideCamera"]) {
+        return prefs[key] ?: [specifier propertyForKey:@"default"];
+    }
+
+    NSInteger style = [prefs[@"clockStyle"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockStyle"] integerValue] : 4;
+    NSString *profileKey = [NSString stringWithFormat:@"%ld", (long)style];
+    NSDictionary *profiles = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? prefs[@"profiles"] : nil;
+    NSDictionary *profile = [profiles[profileKey] isKindOfClass:[NSDictionary class]] ? profiles[profileKey] : nil;
+    id value = profile[key];
+    if (!value) value = LC27DefaultProfileValues(style)[key];
+    if (!value) value = [specifier propertyForKey:@"default"];
+    return value;
+}
+
+- (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
+    NSString *key = [specifier propertyForKey:@"key"];
+    if (!key.length || !value) return;
+
+    NSMutableDictionary *prefs = [NSMutableDictionary dictionaryWithContentsOfFile:LC27PreferencesPath];
+    if (!prefs) prefs = [NSMutableDictionary dictionary];
+
+    BOOL profileChanged = [key isEqualToString:@"clockStyle"];
+    if ([key isEqualToString:@"enabled"] || profileChanged || [key isEqualToString:@"hideCamera"]) {
+        prefs[key] = value;
+    } else {
+        NSInteger style = [prefs[@"clockStyle"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockStyle"] integerValue] : 4;
+        NSArray *styles = @[@0, @1, @3, @4];
+        NSMutableDictionary *profiles = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? [prefs[@"profiles"] mutableCopy] : [NSMutableDictionary dictionary];
+
+        if (profiles.count == 0) {
+            NSArray *legacyKeys = @[@"clockSize", @"clockHeight", @"fontWeight", @"glassTransparency",
+                                    @"customAlpha", @"clockColor", @"glassEffect", @"timeOffsetY", @"dateOffsetY"];
+            for (NSNumber *styleNumber in styles) {
+                NSMutableDictionary *values = [LC27DefaultProfileValues([styleNumber integerValue]) mutableCopy];
+                if ([styleNumber integerValue] == style) {
+                    for (NSString *legacyKey in legacyKeys) {
+                        if (prefs[legacyKey]) values[legacyKey] = prefs[legacyKey];
+                    }
+                }
+                profiles[[styleNumber stringValue]] = values;
+            }
+        }
+
+        NSString *profileKey = [NSString stringWithFormat:@"%ld", (long)style];
+        NSMutableDictionary *profile = [profiles[profileKey] isKindOfClass:[NSDictionary class]] ? [profiles[profileKey] mutableCopy] : [LC27DefaultProfileValues(style) mutableCopy];
+        profile[key] = value;
+        profiles[profileKey] = profile;
+        prefs[@"profiles"] = profiles;
+    }
+
+    [prefs writeToFile:LC27PreferencesPath atomically:YES];
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                          CFSTR("com.timofey.lockclock27/ReloadPrefs"),
+                                          NULL, NULL, YES);
+
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self updatePreview];
+        if (profileChanged) [self.table reloadData];
+    });
+}
+
 
 - (void)viewDidLoad {
     [super viewDidLoad];
@@ -94,22 +190,24 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
 
 - (void)updatePreview {
     if (!self.clockPreview) return;
-    NSDictionary *prefs = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/Library/Preferences/com.timofey.lockclock27.plist"];
-    if (!prefs) prefs = [[NSUserDefaults standardUserDefaults] dictionaryRepresentation];
-
+    NSDictionary *prefs = LC27ReadPreferences();
     NSInteger style = [prefs[@"clockStyle"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockStyle"] integerValue] : 4;
-    CGFloat size = [prefs[@"clockSize"] respondsToSelector:@selector(floatValue)] ? [prefs[@"clockSize"] floatValue] : 1.30;
-    CGFloat weightValue = [prefs[@"fontWeight"] respondsToSelector:@selector(floatValue)] ? [prefs[@"fontWeight"] floatValue] : 0.55;
+    NSString *profileKey = [NSString stringWithFormat:@"%ld", (long)style];
+    NSDictionary *profiles = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? prefs[@"profiles"] : nil;
+    NSDictionary *profile = [profiles[profileKey] isKindOfClass:[NSDictionary class]] ? profiles[profileKey] : LC27DefaultProfileValues(style);
+
+    CGFloat size = [profile[@"clockSize"] respondsToSelector:@selector(floatValue)] ? [profile[@"clockSize"] floatValue] : 1.0;
+    CGFloat weightValue = [profile[@"fontWeight"] respondsToSelector:@selector(floatValue)] ? [profile[@"fontWeight"] floatValue] : 0.55;
     CGFloat alpha = 0.45;
-    if ([prefs[@"glassTransparency"] respondsToSelector:@selector(floatValue)]) {
-        CGFloat transparency = MIN(100.0, MAX(0.0, [prefs[@"glassTransparency"] floatValue]));
+    if ([profile[@"glassTransparency"] respondsToSelector:@selector(floatValue)]) {
+        CGFloat transparency = MIN(100.0, MAX(0.0, [profile[@"glassTransparency"] floatValue]));
         alpha = 1.0 - (transparency / 100.0 * 0.65);
-    } else if ([prefs[@"customAlpha"] respondsToSelector:@selector(floatValue)]) {
-        alpha = [prefs[@"customAlpha"] floatValue];
+    } else if ([profile[@"customAlpha"] respondsToSelector:@selector(floatValue)]) {
+        alpha = [profile[@"customAlpha"] floatValue];
     }
-    CGFloat height = [prefs[@"clockHeight"] respondsToSelector:@selector(floatValue)] ? [prefs[@"clockHeight"] floatValue] : 4.0;
-    NSInteger colorIndex = [prefs[@"clockColor"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockColor"] integerValue] : 0;
-    BOOL glass = prefs[@"glassEffect"] ? [prefs[@"glassEffect"] boolValue] : YES;
+    CGFloat height = [profile[@"clockHeight"] respondsToSelector:@selector(floatValue)] ? [profile[@"clockHeight"] floatValue] : 1.0;
+    NSInteger colorIndex = [profile[@"clockColor"] respondsToSelector:@selector(integerValue)] ? [profile[@"clockColor"] integerValue] : 0;
+    BOOL glass = profile[@"glassEffect"] ? [profile[@"glassEffect"] boolValue] : YES;
     CGFloat fontWeight = -0.75 + (MIN(1.0, MAX(0.0, weightValue)) * 1.15);
     CGFloat baseFontSize = 84.0;
     CGFloat previewShadowOpacity = 0.32;
