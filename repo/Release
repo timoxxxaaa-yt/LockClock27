@@ -5,12 +5,12 @@ Codename: ios
 Architectures: iphoneos-arm
 Components: main
 Description: LockClock27 packages for legacy iOS devices
-Date: Tue, 22 Dec 2026 19:55:38 +0000
+Date: Tue, 22 Dec 2026 19:56:16 +0000
 MD5Sum:
- fb7521975d031d8a0de9035c8279e040 553 Packages
- 3ead72ff842ac1cbd28219a644bd4edf 404 Packages.gz
- cc8c39e6f0c9e7dee11929f5a8c7a4ae 430 Packages.bz2
+ 1db30ac08326da0ad55f99fb91a7635c 553 Packages
+ 2b018982d4cb3f7966c3e334856159d7 404 Packages.gz
+ 1f277e47db64b52516e4dadaab1b220a 436 Packages.bz2
 SHA256:
- 2e16304cafae2920a2a9216e32eed0507498666cf59cc664f45c4bb62b9b53fd 553 Packages
- 9c9557d34ba65c9c53eaae80735f855d6e6cf1513b15595368d90f601e26751c 404 Packages.gz
- bae3b98a273b57586bdb21065cc616974e9b4a5362b0963718b25b4bb02f6d85 430 Packages.bz2
+ 0b8d7b8197ba1c2e3a29609c524d8e073c23e9f770e153397a7f0d0d70f2cc20 553 Packages
+ 5fe9470b9d8dc5aaae2cf453f1533a9bc0e803b7857bb34b14a6775ec894e44f 404 Packages.gz
+ 60913da63827993962c17724cf16e202bcd2f52d885bdfed19bcf6f65ffb035e 436 Packages.bz2
