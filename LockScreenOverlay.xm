@@ -741,6 +741,7 @@ void LS18LockScreenDidLayout(UIView *lockView) {
         if (NSClassFromString(@"SBLockScreenCameraController")) %init(LS18CameraHooks);
         // Do not treat the generic passcode container as an active passcode screen.
         // The keypad hook below detects the actual passcode-entry UI.
+        if (NSClassFromString(@"SBLockScreenPasscodeView")) %init(LS18PasscodeViewHooks);
         if (NSClassFromString(@"SBUIPasscodeLockViewWithKeypad")) %init(LS18KeypadPasscodeHooks);
         [[NSNotificationCenter defaultCenter] addObserverForName:@"com.apple.springboard.lockcomplete"
                                                           object:nil
