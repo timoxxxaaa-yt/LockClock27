@@ -102,6 +102,8 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
 
     UIColor *baseColor = LCClockColor();
     CGFloat alpha = kCustomAlpha;
+    CGFloat glassShadowOpacity = 0.28;
+    CGFloat glassShadowRadius = 4.0;
     UIFont *targetFont = nil;
 
     switch (kClockStyle) {
@@ -109,16 +111,24 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
             targetFont = [UIFont fontWithName:@"HelveticaNeue-UltraLight" size:78.0 * kClockSize];
             if (!targetFont) targetFont = [UIFont systemFontOfSize:78.0 * kClockSize];
             alpha = MAX(0.75, kCustomAlpha);
+            glassShadowOpacity = 0.12;
+            glassShadowRadius = 2.0;
             break;
         case 1: // iOS 16
             targetFont = LCClockFont(95.0, @"HelveticaNeue-Bold");
+            glassShadowOpacity = 0.16;
+            glassShadowRadius = 2.5;
             break;
         case 3: // iOS 26
             targetFont = LCClockFont(84.0, @"HelveticaNeue-Medium");
+            glassShadowOpacity = 0.18;
+            glassShadowRadius = 2.5;
             break;
         case 4: // iOS 27
         default:
             targetFont = LCClockFont(84.0, @"HelveticaNeue-Medium");
+            glassShadowOpacity = 0.32;
+            glassShadowRadius = 4.0;
             break;
     }
 
@@ -130,8 +140,8 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
     if (kGlassEffect) {
         timeView.layer.compositingFilter = @"plusL";
         timeView.layer.shadowColor = baseColor.CGColor;
-        timeView.layer.shadowOpacity = 0.28;
-        timeView.layer.shadowRadius = 4.0;
+        timeView.layer.shadowOpacity = glassShadowOpacity;
+        timeView.layer.shadowRadius = glassShadowRadius;
     }
 
     if (timeLabel) {
