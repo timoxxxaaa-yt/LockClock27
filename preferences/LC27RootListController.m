@@ -1,6 +1,7 @@
 #import "LC27RootListController.h"
 #import <spawn.h>
 #import <QuartzCore/QuartzCore.h>
+#import <math.h>
 
 static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observer,
                                    CFStringRef name, const void *object,
@@ -21,6 +22,15 @@ static UIFont *LC27SystemFont(CGFloat size, CGFloat weight) {
 @property (nonatomic, strong) UILabel *previewDateLabel;
 @property (nonatomic, strong) UILabel *previewTimeLabel;
 @end
+
+static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observer,
+                                   CFStringRef name, const void *object,
+                                   CFDictionaryRef userInfo) {
+    LC27RootListController *controller = (__bridge LC27RootListController *)observer;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [controller updatePreview];
+    });
+}
 
 @implementation LC27RootListController
 
