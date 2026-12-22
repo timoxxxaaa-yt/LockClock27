@@ -32,13 +32,7 @@ jobs:
             }
           done
       - name: Render LockClock27 icons
-        run: |
-          set -e
-          convert -background none -density 192 preferences/Resources/icon.svg -resize 128x128 -colors 128 -type Palette -strip -define png:compression-level=9 preferences/Resources/icon.png
-          cp preferences/Resources/icon.png CydiaIcon.png
-          identify preferences/Resources/icon.png CydiaIcon.png
-          test -s preferences/Resources/icon.png
-          test -s CydiaIcon.png
+        run: bash scripts/render-icons.sh
 
       - name: Install Theos
         run: |
