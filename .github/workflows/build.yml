@@ -99,6 +99,8 @@ jobs:
         if: startsWith(github.ref, 'refs/heads/merge/')
         run: |
           set -e
+
+          # Keep the existing repository endpoint working.
           mkdir -p apt-repo/debs
           cp packages/*.deb apt-repo/debs/
           cd apt-repo
@@ -122,8 +124,15 @@ jobs:
               printf " %s %s %s\n" "$(sha256sum "$file" | cut -d' ' -f1)" "$(stat -c%s "$file")" "$file"
             done
           } > Release
+
+          # Publish the same APT index under /repo/ as requested.
+          mkdir -p repo/debs
+          cp Packages Packages.gz Release repo/
+          cp debs/*.deb repo/debs/
           test -s Packages.gz
           test -s Release
+          test -s repo/Packages.gz
+          test -s repo/Release
 
       - name: Publish testing APT repository
         if: startsWith(github.ref, 'refs/heads/merge/')
