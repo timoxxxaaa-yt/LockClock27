@@ -24,3 +24,6 @@
 "Warm" = "Тёплый";
 "Cyan" = "Бирюзовый";
 "Pink" = "Розовый";
+"Lock Screen elements" = "Элементы экрана блокировки";
+"LockScreen18 controls the lower lock-screen interface independently of the clock profiles." = "LockScreen18 отдельно управляет нижними элементами экрана блокировки и не зависит от профилей часов.";
+"Enable LockScreen18" = "Включить LockScreen18";
