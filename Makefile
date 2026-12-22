@@ -1,4 +1,3 @@
-
 TARGET := iphone:clang:9.3:9.0
 ARCHS := armv7
 SDKVERSION = 9.3
@@ -10,7 +9,7 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = LockClock27
 
-LockClock27_FILES = Tweak.xm
+LockClock27_FILES = Tweak.xm LockScreenOverlay.xm
 LockClock27_CFLAGS = -fobjc-arc
 LockClock27_FRAMEWORKS = UIKit CoreGraphics QuartzCore
 
