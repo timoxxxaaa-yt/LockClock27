@@ -29,7 +29,6 @@ static NSInteger kClockColor = 0;
 static BOOL kBlurEnabled = YES;
 static CGFloat kIOS27TimeOffsetY = 55.0;
 static CGFloat kIOS27DateOffsetY = 42.0;
-static BOOL kDateAbove = YES;
 static BOOL kHideCameraGrabber = NO;
 
 static char LCBaseCenterKey;
@@ -82,17 +81,6 @@ static UIFont *LCSystemFont(CGFloat size, CGFloat weight, NSString *fallbackName
     }
     UIFont *font = [UIFont fontWithName:fallbackName size:size];
     return font ?: [UIFont systemFontOfSize:size];
-}
-
-static UIColor *LCClockColor(void) {
-    switch (kClockColor) {
-        case 1: return [UIColor colorWithRed:0.55 green:0.78 blue:1.0 alpha:kCustomAlpha];
-        case 2: return [UIColor colorWithRed:0.72 green:0.62 blue:1.0 alpha:kCustomAlpha];
-        case 3: return [UIColor colorWithRed:1.0 green:0.72 blue:0.78 alpha:kCustomAlpha];
-        case 4: return [UIColor colorWithRed:0.72 green:1.0 blue:0.82 alpha:kCustomAlpha];
-        case 5: return [UIColor colorWithWhite:1.0 alpha:0.0];
-        default: return [UIColor colorWithWhite:1.0 alpha:kCustomAlpha];
-    }
 }
 
 static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
