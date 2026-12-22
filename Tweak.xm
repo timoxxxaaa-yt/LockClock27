@@ -44,28 +44,86 @@ static UIColor *LCClockColor(void) {
     }
 }
 
-static void LoadPreferences(void) {
-    NSDictionary *prefs = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/Library/Preferences/com.timofey.lockclock27.plist"];
-    if (prefs) {
-        kEnabled = prefs[@"enabled"] ? [prefs[@"enabled"] boolValue] : YES;
-        kClockStyle = prefs[@"clockStyle"] ? [prefs[@"clockStyle"] integerValue] : 4;
-        kClockSize = prefs[@"clockSize"] ? [prefs[@"clockSize"] floatValue] : 1.30;
-        kClockHeight = prefs[@"clockHeight"] ? [prefs[@"clockHeight"] floatValue] : 4.0;
-        kFontWeight = prefs[@"fontWeight"] ? [prefs[@"fontWeight"] floatValue] : 0.55;
-        if (prefs[@"glassTransparency"]) {
-            CGFloat transparency = MIN(100.0, MAX(0.0, [prefs[@"glassTransparency"] floatValue]));
-            kCustomAlpha = 1.0 - (transparency / 100.0 * 0.65);
-        } else {
-            kCustomAlpha = prefs[@"customAlpha"] ? [prefs[@"customAlpha"] floatValue] : 0.45;
-        }
-        kClockColor = prefs[@"clockColor"] ? [prefs[@"clockColor"] integerValue] : 0;
-        kGlassEffect = prefs[@"glassEffect"] ? [prefs[@"glassEffect"] boolValue] : YES;
-        kTimeOffsetY = prefs[@"timeOffsetY"] ? [prefs[@"timeOffsetY"] floatValue] : -30.0;
-        kDateOffsetY = prefs[@"dateOffsetY"] ? [prefs[@"dateOffsetY"] floatValue] : 87.0;
-        kDateAbove = prefs[@"dateAbove"] ? [prefs[@"dateAbove"] boolValue] : YES;
-        kHideCameraGrabber = prefs[@"hideCamera"] ? [prefs[@"hideCamera"] boolValue] : NO;
+static NSDictionary *LCDefaultProfileValues(NSInteger style) {
+    switch (style) {
+        case 0: // iOS 7
+            return @{
+                @"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @0.0,
+                @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
+                @"timeOffsetY": @0.0, @"dateOffsetY": @0.0
+            };
+        case 1: // iOS 16, migrated from the user's tuned iOS 18 profile
+            return @{
+                @"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @1.0,
+                @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
+                @"timeOffsetY": @-30.0, @"dateOffsetY": @87.0
+            };
+        case 3: // iOS 26
+            return @{
+                @"clockSize": @1.0, @"clockHeight": @2.0, @"fontWeight": @0.55,
+                @"glassTransparency": @65.0, @"clockColor": @0, @"glassEffect": @YES,
+                @"timeOffsetY": @0.0, @"dateOffsetY": @0.0
+            };
+        case 4: // iOS 27
+        default:
+            return @{
+                @"clockSize": @1.30, @"clockHeight": @4.0, @"fontWeight": @0.55,
+                @"glassTransparency": @100.0, @"clockColor": @0, @"glassEffect": @YES,
+                @"timeOffsetY": @0.0, @"dateOffsetY": @0.0
+            };
     }
+}
+
+static void LoadPreferences(void) {
+    NSString *path = @"/var/mobile/Library/Preferences/com.timofey.lockclock27.plist";
+    NSMutableDictionary *prefs = [NSMutableDictionary dictionaryWithContentsOfFile:path];
+    if (!prefs) prefs = [NSMutableDictionary dictionary];
+
+    kEnabled = prefs[@"enabled"] ? [prefs[@"enabled"] boolValue] : YES;
+    kClockStyle = prefs[@"clockStyle"] ? [prefs[@"clockStyle"] integerValue] : 4;
     if (kClockStyle != 0 && kClockStyle != 1 && kClockStyle != 3 && kClockStyle != 4) kClockStyle = 4;
+    kHideCameraGrabber = prefs[@"hideCamera"] ? [prefs[@"hideCamera"] boolValue] : NO;
+
+    NSDictionary *profiles = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? prefs[@"profiles"] : nil;
+    if (!profiles) {
+        // Migrate old shared values into the currently selected profile only.
+        // Other generations receive their own defaults and can no longer overwrite it.
+        NSArray *styles = @[@0, @1, @3, @4];
+        NSArray *keys = @[@"clockSize", @"clockHeight", @"fontWeight", @"glassTransparency",
+                          @"customAlpha", @"clockColor", @"glassEffect", @"timeOffsetY", @"dateOffsetY"];
+        NSMutableDictionary *migrated = [NSMutableDictionary dictionary];
+        for (NSNumber *styleNumber in styles) {
+            NSInteger style = [styleNumber integerValue];
+            NSMutableDictionary *values = [LCDefaultProfileValues(style) mutableCopy];
+            if (style == kClockStyle) {
+                for (NSString *key in keys) {
+                    if (prefs[key]) values[key] = prefs[key];
+                }
+            }
+            migrated[[styleNumber stringValue]] = values;
+        }
+        prefs[@"profiles"] = migrated;
+        [prefs writeToFile:path atomically:YES];
+        profiles = migrated;
+    }
+
+    NSString *profileKey = [NSString stringWithFormat:@"%ld", (long)kClockStyle];
+    NSDictionary *profile = [profiles[profileKey] isKindOfClass:[NSDictionary class]] ? profiles[profileKey] : LCDefaultProfileValues(kClockStyle);
+
+    kClockSize = profile[@"clockSize"] ? [profile[@"clockSize"] floatValue] : 1.0;
+    kClockHeight = profile[@"clockHeight"] ? [profile[@"clockHeight"] floatValue] : 1.0;
+    kFontWeight = profile[@"fontWeight"] ? [profile[@"fontWeight"] floatValue] : 0.55;
+    if (profile[@"glassTransparency"]) {
+        CGFloat transparency = MIN(100.0, MAX(0.0, [profile[@"glassTransparency"] floatValue]));
+        kCustomAlpha = 1.0 - (transparency / 100.0 * 0.65);
+    } else {
+        kCustomAlpha = profile[@"customAlpha"] ? [profile[@"customAlpha"] floatValue] : 0.45;
+    }
+    kClockColor = profile[@"clockColor"] ? [profile[@"clockColor"] integerValue] : 0;
+    kGlassEffect = profile[@"glassEffect"] ? [profile[@"glassEffect"] boolValue] : YES;
+    kTimeOffsetY = profile[@"timeOffsetY"] ? [profile[@"timeOffsetY"] floatValue] : 0.0;
+    kDateOffsetY = profile[@"dateOffsetY"] ? [profile[@"dateOffsetY"] floatValue] : 0.0;
+
     kClockSize = MIN(1.8, MAX(0.8, kClockSize));
     kClockHeight = MIN(4.0, MAX(1.0, kClockHeight));
     kFontWeight = MIN(1.0, MAX(0.0, kFontWeight));
