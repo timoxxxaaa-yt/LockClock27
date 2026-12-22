@@ -210,6 +210,8 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
         alpha = [profile[@"customAlpha"] floatValue];
     }
     CGFloat height = [profile[@"clockHeight"] respondsToSelector:@selector(floatValue)] ? [profile[@"clockHeight"] floatValue] : 1.0;
+    CGFloat timeOffset = [profile[@"timeOffsetY"] respondsToSelector:@selector(floatValue)] ? [profile[@"timeOffsetY"] floatValue] : 0.0;
+    CGFloat dateOffset = [profile[@"dateOffsetY"] respondsToSelector:@selector(floatValue)] ? [profile[@"dateOffsetY"] floatValue] : 0.0;
     NSInteger colorIndex = [profile[@"clockColor"] respondsToSelector:@selector(integerValue)] ? [profile[@"clockColor"] integerValue] : 0;
     BOOL glass = profile[@"glassEffect"] ? [profile[@"glassEffect"] boolValue] : YES;
     CGFloat fontWeight = -0.75 + (MIN(1.0, MAX(0.0, weightValue)) * 1.15);
@@ -269,6 +271,12 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
 
     self.previewTimeLabel.font = LC27SystemFont(baseFontSize * MIN(1.8, MAX(0.8, size)), fontWeight);
     self.previewTimeLabel.transform = CGAffineTransformMakeScale(1.0, 1.0 + ((MIN(4.0, MAX(1.0, height)) - 1.0) * 0.10));
+    CGRect previewTimeFrame = self.previewTimeLabel.frame;
+    previewTimeFrame.origin.y = 58.0 + (timeOffset * 0.12);
+    self.previewTimeLabel.frame = previewTimeFrame;
+    CGRect previewDateFrame = self.previewDateLabel.frame;
+    previewDateFrame.origin.y = 34.0 + (dateOffset * 0.12);
+    self.previewDateLabel.frame = previewDateFrame;
     self.previewTimeLabel.textColor = [color colorWithAlphaComponent:MIN(1.0, MAX(0.05, alpha))];
     self.previewDateLabel.textColor = [color colorWithAlphaComponent:MIN(1.0, MAX(0.05, alpha + 0.18))];
     self.previewDateLabel.font = LC27SystemFont(16.0, -0.25 + (weightValue * 0.65));
