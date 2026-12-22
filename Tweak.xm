@@ -24,6 +24,8 @@ static NSInteger kClockStyle = 4;
 static CGFloat kScaleX = 1.05;
 static CGFloat kScaleY = 3.10;
 static CGFloat kCustomAlpha = 0.45;
+static CGFloat kTimeOffsetY = -30.0;
+static CGFloat kDateOffsetY = 87.0;
 static BOOL kDateAbove = YES;
 static BOOL kHideCameraGrabber = NO;
 
@@ -35,6 +37,8 @@ static void LoadPreferences(void) {
         kScaleX = prefs[@"scaleX"] ? [prefs[@"scaleX"] floatValue] : 1.05;
         kScaleY = prefs[@"scaleY"] ? [prefs[@"scaleY"] floatValue] : 3.10;
         kCustomAlpha = prefs[@"customAlpha"] ? [prefs[@"customAlpha"] floatValue] : 0.45;
+        kTimeOffsetY = prefs[@"timeOffsetY"] ? [prefs[@"timeOffsetY"] floatValue] : -30.0;
+        kDateOffsetY = prefs[@"dateOffsetY"] ? [prefs[@"dateOffsetY"] floatValue] : 87.0;
         kDateAbove = prefs[@"dateAbove"] ? [prefs[@"dateAbove"] boolValue] : YES;
         kHideCameraGrabber = prefs[@"hideCamera"] ? [prefs[@"hideCamera"] boolValue] : NO;
     }
@@ -143,49 +147,20 @@ static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
 
     ApplyClockVisualStyle(timeView, innerTimeLabel);
 
-    BOOL hasChargingText = NO;
-    if (subtitleView && !subtitleView.hidden && subtitleView.alpha > 0.01 &&
-        subtitleView.bounds.size.width > 5.0) {
-        hasChargingText = YES;
-    }
+    CGFloat originalTimeY = timeView.center.y;
+    CGFloat originalDateY = dateView ? dateView.center.y : 0.0;
+    CGFloat activeScaleY = (kClockStyle == 4) ? kScaleY : 1.0;
 
-    if (kClockStyle == 1) {
-        // Manually calibrated iOS 16 profile: Bold 95, time Y -30, date Y +87.
-        timeView.transform = CGAffineTransformIdentity;
-        timeView.center = CGPointMake(CGRectGetMidX(self.bounds), timeView.center.y - 30.0);
-        if (dateView) {
-            dateView.center = CGPointMake(CGRectGetMidX(self.bounds), dateView.center.y + 87.0);
-        }
-    } else {
-        CGFloat activeScaleY = (kClockStyle == 4) ? kScaleY : 1.0;
-        CGFloat activeScaleX = 1.0;
-        timeView.transform = CGAffineTransformMakeScale(activeScaleX, activeScaleY);
-
-        CGFloat containerWidth = self.bounds.size.width;
-        CGFloat topBaseY = 26.0;
-
-        if (kDateAbove) {
-            if (hasChargingText) {
-                subtitleView.center = CGPointMake(containerWidth / 2.0, topBaseY);
-                if (dateView) dateView.center = CGPointMake(containerWidth / 2.0, topBaseY + 20.0);
-                topBaseY += 42.0;
-            } else {
-                if (dateView) dateView.center = CGPointMake(containerWidth / 2.0, topBaseY);
-                topBaseY += 22.0;
-            }
-            CGFloat scaledClockHeight = timeView.bounds.size.height * activeScaleY;
-            timeView.center = CGPointMake(containerWidth / 2.0,
-                                           topBaseY + (scaledClockHeight / 2.0) - 6.0);
-        } else {
-            CGFloat scaledClockHeight = timeView.bounds.size.height * activeScaleY;
-            timeView.center = CGPointMake(containerWidth / 2.0,
-                                           topBaseY + (scaledClockHeight / 2.0));
-            CGFloat bottomAfterClock = topBaseY + scaledClockHeight + 12.0;
-            if (dateView) dateView.center = CGPointMake(containerWidth / 2.0, bottomAfterClock);
-            if (hasChargingText) {
-                subtitleView.center = CGPointMake(containerWidth / 2.0, bottomAfterClock + 22.0);
-            }
-        }
+    // Apply the calibrated LockScreen18 offsets to SpringBoard's native layout.
+    // This keeps the clock anchored to its native geometry instead of pinning it at the top.
+    timeView.transform = (kClockStyle == 1)
+        ? CGAffineTransformIdentity
+        : CGAffineTransformMakeScale(1.0, activeScaleY);
+    timeView.center = CGPointMake(CGRectGetMidX(self.bounds),
+                                  originalTimeY + kTimeOffsetY);
+    if (dateView) {
+        dateView.center = CGPointMake(CGRectGetMidX(self.bounds),
+                                      originalDateY + kDateOffsetY);
     }
 
     LS18DateViewDidLayout(self);
