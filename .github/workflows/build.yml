@@ -21,7 +21,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             git curl unzip xz-utils \
-            fakeroot dpkg-dev \
+            fakeroot dpkg-dev bzip2 \
             perl make python3 \
             clang lld
 
@@ -107,6 +107,7 @@ jobs:
           cd apt-repo
           dpkg-scanpackages -m debs /dev/null > Packages
           gzip -9c Packages > Packages.gz
+          bzip2 -9c Packages > Packages.bz2
           {
             echo "Origin: Timoxxxaaa"
             echo "Label: LockClock27"
@@ -117,7 +118,7 @@ jobs:
             echo "Description: LockClock27 packages for legacy iOS devices"
             echo "Date: $(date -Ru)"
             echo "MD5Sum:"
-            for file in Packages Packages.gz; do
+            for file in Packages Packages.gz Packages.bz2; do
               printf " %s %s %s\n" "$(md5sum "$file" | cut -d' ' -f1)" "$(stat -c%s "$file")" "$file"
             done
             echo "SHA256:"
@@ -128,11 +129,13 @@ jobs:
 
           # Publish the same APT index under /repo/ as requested.
           mkdir -p repo/debs
-          cp Packages Packages.gz Release repo/
+          cp Packages Packages.gz Packages.bz2 Release repo/
           cp debs/*.deb repo/debs/
           test -s Packages.gz
+          test -s Packages.bz2
           test -s Release
           test -s repo/Packages.gz
+          test -s repo/Packages.bz2
           test -s repo/Release
 
       - name: Publish testing APT repository
