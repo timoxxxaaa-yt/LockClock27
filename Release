@@ -5,10 +5,10 @@ Codename: ios
 Architectures: iphoneos-arm
 Components: main
 Description: LockClock27 packages for legacy iOS devices
-Date: Tue, 22 Dec 2026 13:45:28 +0000
+Date: Tue, 22 Dec 2026 13:52:13 +0000
 MD5Sum:
- e64c7331f650ab5a43799c60852895bc 532 Packages
- f16354e2c199d28e6e8f1d7a0e478e15 408 Packages.gz
+ 81e7345c85af2e5b91f4c71db390f916 662 Packages
+ f075435f6866d8536e680e811b4165fa 492 Packages.gz
 SHA256:
- f5766aa320dff52dd44b617baa2d4c8c876d3da723059e8394f2cd4351484256 532 Packages
- 51a22e8c5d11d7ce73136a87a04faca97e2529412f0f0f126d3dd03c3333d626 408 Packages.gz
+ aa33255c6610313716b910e9031f0a1ef8b86179a84986488d8a2a8619d891e4 662 Packages
+ ee16863b2c641dfce83790e94114480f810c66193eb27ed4ea32d3577a9284c0 492 Packages.gz

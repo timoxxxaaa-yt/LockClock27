@@ -1,16 +1,16 @@
 Package: com.timoxxxaaa.lockclock27
-Version: 1.0.1
+Version: 1.0.2
 Architecture: iphoneos-arm
 Maintainer: Timoxxxaaa
 Installed-Size: 156
 Depends: mobilesubstrate, preferenceloader
-Filename: debs/com.timoxxxaaa.lockclock27_1.0.1_iphoneos-arm.deb
-Size: 20990
-MD5sum: e4a30855bac0ad099c9f1508bd66461b
-SHA1: f158a18546febea6b9fe632a344f731984e83a47
-SHA256: 64fe4a32d141632639b4ab9781db3479c9f219d31275505a65e17663d9b11b77
+Filename: debs/com.timoxxxaaa.lockclock27_1.0.2_iphoneos-arm.deb
+Size: 21068
+MD5sum: 6bc5d3350e121b3331ef385e79516ab7
+SHA1: 1528b8a84d46acaef6da51056ef7903863643309
+SHA256: 89ff9a42fe35154bc91222191c55597ab1312d4f09f6514ecfd7bd83398af816
 Section: Tweaks
-Description: Два стиля часов iOS 10 и iOS 27 для iOS 9.3.5
+Description: Часы экрана блокировки в стилях iOS 10 и iOS 27. Для стиля iOS 27 доступны настройка высоты и матовой прозрачности.
 Author: Timoxxxaaa
-Name: LockClock27
+Name: LockClock
 
