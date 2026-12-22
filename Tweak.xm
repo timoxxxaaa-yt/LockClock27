@@ -233,9 +233,16 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
     LCApplyColorToView(timeLabel ?: timeView, baseColor, alpha);
 
     if (dateView) {
+        UIFont *dateFont = dateLabel ? dateLabel.font : nil;
+        if (!dateFont && [dateView respondsToSelector:@selector(font)]) {
+            @try { dateFont = [dateView valueForKey:@"font"]; } @catch (NSException *exception) {}
+        }
+        if (!dateFont) dateFont = [UIFont systemFontOfSize:18.0];
+        UIFont *styledDateFont = [UIFont systemFontOfSize:dateFont.pointSize weight:-0.25 + (kFontWeight * 0.65)];
         if (dateLabel) {
-            UIFont *dateFont = dateLabel.font ?: [UIFont systemFontOfSize:18.0];
-            dateLabel.font = [UIFont systemFontOfSize:dateFont.pointSize weight:-0.25 + (kFontWeight * 0.65)];
+            dateLabel.font = styledDateFont;
+        } else if ([dateView respondsToSelector:@selector(setFont:)]) {
+            [(SBUILegibilityLabel *)dateView setFont:styledDateFont];
         }
         LCApplyColorToView(dateLabel ?: dateView, baseColor, MIN(1.0, alpha + 0.18));
         dateView.alpha = 1.0;
