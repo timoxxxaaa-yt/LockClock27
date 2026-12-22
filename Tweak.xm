@@ -31,6 +31,8 @@ static CGFloat kTimeOffsetY = -30.0;
 static CGFloat kDateOffsetY = 87.0;
 static BOOL kDateAbove = YES;
 static BOOL kHideCameraGrabber = NO;
+static __weak SBFLockScreenDateView *activeDateView = nil;
+static char kLCOriginalViewStateKey;
 
 static UIColor *LCClockColor(void) {
     switch (kClockColor) {
@@ -159,10 +161,60 @@ static UILabel *LCFindInnerLabel(UIView *view) {
     return nil;
 }
 
+static void LCCaptureOriginalViewState(UIView *view) {
+    if (!view || objc_getAssociatedObject(view, &kLCOriginalViewStateKey)) return;
+
+    NSMutableDictionary *state = [NSMutableDictionary dictionary];
+    state[@"center"] = [NSValue valueWithCGPoint:view.center];
+    state[@"transform"] = [NSValue valueWithCGAffineTransform:view.transform];
+    state[@"alpha"] = @(view.alpha);
+    state[@"shadowOpacity"] = @(view.layer.shadowOpacity);
+    state[@"shadowRadius"] = @(view.layer.shadowRadius);
+    state[@"shadowOffset"] = [NSValue valueWithCGSize:view.layer.shadowOffset];
+    state[@"shadowColor"] = view.layer.shadowColor ? (id)[UIColor colorWithCGColor:view.layer.shadowColor] : [NSNull null];
+    state[@"compositingFilter"] = view.layer.compositingFilter ?: [NSNull null];
+
+    @try {
+        id font = [view valueForKey:@"font"];
+        id textColor = [view valueForKey:@"textColor"];
+        if (font) state[@"font"] = font;
+        if (textColor) state[@"textColor"] = textColor;
+    } @catch (NSException *exception) {
+    }
+
+    objc_setAssociatedObject(view, &kLCOriginalViewStateKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static void LCRestoreOriginalViewState(UIView *view) {
+    if (!view) return;
+    NSDictionary *state = objc_getAssociatedObject(view, &kLCOriginalViewStateKey);
+    if (!state) return;
+
+    view.center = [state[@"center"] CGPointValue];
+    view.transform = [state[@"transform"] CGAffineTransformValue];
+    view.alpha = [state[@"alpha"] floatValue];
+    view.layer.shadowOpacity = [state[@"shadowOpacity"] floatValue];
+    view.layer.shadowRadius = [state[@"shadowRadius"] floatValue];
+    view.layer.shadowOffset = [state[@"shadowOffset"] CGSizeValue];
+
+    id shadowColor = state[@"shadowColor"];
+    view.layer.shadowColor = (shadowColor && shadowColor != [NSNull null]) ? [shadowColor CGColor] : NULL;
+    id filter = state[@"compositingFilter"];
+    view.layer.compositingFilter = (filter && filter != [NSNull null]) ? filter : nil;
+
+    @try {
+        if (state[@"font"]) [view setValue:state[@"font"] forKey:@"font"];
+        if (state[@"textColor"]) [view setValue:state[@"textColor"] forKey:@"textColor"];
+    } @catch (NSException *exception) {
+    }
+}
+
+
 %hook SBFLockScreenDateView
 
 - (void)layoutSubviews {
     %orig;
+    activeDateView = self;
     LoadPreferences();
 
     Ivar timeIvar = class_getInstanceVariable([self class], "_timeLabel");
@@ -170,9 +222,14 @@ static UILabel *LCFindInnerLabel(UIView *view) {
     UIView *timeView = timeIvar ? object_getIvar(self, timeIvar) : nil;
     UIView *dateView = dateIvar ? object_getIvar(self, dateIvar) : nil;
 
+    UILabel *timeLabel = LCFindInnerLabel(timeView);
+    UILabel *dateLabel = LCFindInnerLabel(dateView);
+
     if (!kEnabled) {
-        if (timeView) timeView.transform = CGAffineTransformIdentity;
-        if (dateView) dateView.transform = CGAffineTransformIdentity;
+        LCRestoreOriginalViewState(timeView);
+        LCRestoreOriginalViewState(dateView);
+        LCRestoreOriginalViewState(timeLabel);
+        LCRestoreOriginalViewState(dateLabel);
         LS18DateViewDidLayout(self);
         return;
     }
@@ -181,8 +238,10 @@ static UILabel *LCFindInnerLabel(UIView *view) {
         return;
     }
 
-    UILabel *timeLabel = LCFindInnerLabel(timeView);
-    UILabel *dateLabel = LCFindInnerLabel(dateView);
+    LCCaptureOriginalViewState(timeView);
+    LCCaptureOriginalViewState(dateView);
+    LCCaptureOriginalViewState(timeLabel);
+    LCCaptureOriginalViewState(dateLabel);
     ApplyClockVisualStyle(timeView, dateView, timeLabel, dateLabel);
 
     CGFloat originalTimeY = timeView.center.y;
@@ -226,7 +285,13 @@ static UILabel *LCFindInnerLabel(UIView *view) {
 static void PreferencesChangedCallback(CFNotificationCenterRef center, void *observer,
                                        CFStringRef name, const void *object,
                                        CFDictionaryRef userInfo) {
-    LoadPreferences();
+    dispatch_async(dispatch_get_main_queue(), ^{
+        LoadPreferences();
+        if (activeDateView) {
+            [activeDateView setNeedsLayout];
+            [activeDateView layoutIfNeeded];
+        }
+    });
 }
 
 %ctor {
