@@ -118,12 +118,9 @@ static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
 
     Ivar timeIvar = class_getInstanceVariable([self class], "_timeLabel");
     Ivar dateIvar = class_getInstanceVariable([self class], "_dateLabel");
-    Ivar subIvar = class_getInstanceVariable([self class], "_dateSubtitleView");
-    if (!subIvar) subIvar = class_getInstanceVariable([self class], "_chargingView");
 
     UIView *timeView = timeIvar ? object_getIvar(self, timeIvar) : nil;
     UIView *dateView = dateIvar ? object_getIvar(self, dateIvar) : nil;
-    UIView *subtitleView = subIvar ? object_getIvar(self, subIvar) : nil;
 
     if (!kEnabled) {
         if (timeView) timeView.transform = CGAffineTransformIdentity;
