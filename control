@@ -1,8 +1,8 @@
 Package: com.timoxxxaaa.lockclock27
-Name: LockClock
-Version: 1.0.2
+Name: LockScreen Plus
+Version: 1.0.3
 Architecture: iphoneos-arm
-Description: Часы экрана блокировки в стилях iOS 10 и iOS 27. Для стиля iOS 27 доступны настройка высоты и матовой прозрачности.
+Description: Customize the iOS 9 lock screen with modern clock styles, adjustable clock height and opacity, a custom lock icon, and additional lock screen interface elements.
 Maintainer: Timoxxxaaa
 Author: Timoxxxaaa
 Section: Tweaks
