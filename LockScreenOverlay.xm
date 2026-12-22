@@ -578,63 +578,69 @@ static void LSQueueBootEnsure(void) {
 %hook SpringBoard
 - (void)_menuButtonDown:(id)arg1 {
     if (!gOverlayEnabled) { %orig; return; }
+
     SBLockScreenManager *manager = LSManager();
     SBBacklightController *backlight = [%c(SBBacklightController) sharedInstance];
     BOOL screenOn = backlight ? backlight.screenIsOn : YES;
-    if (!screenOn) {
+    if (!screenOn || !manager || gCameraVisible || gPasscodeVisible) {
         %orig;
         return;
     }
-    if (!manager) {
+
+    // Once our custom unlock animation starts, consume additional Home events.
+    // Calling %orig after unlockUIFromSource caused the native Home handler to
+    // process the same press a second time on legacy SpringBoard.
+    if (gUnlocking) return;
+
+    if (!manager.isUILocked) {
         %orig;
         return;
     }
-    if (gCameraVisible || gPasscodeVisible) {
-        %orig;
-        return;
-    }
+
     if (!gLockVC) gLockVC = manager.lockScreenViewController;
-    if (manager.lockScreenViewController) {
-        UIView *container = LSScreenContainer(manager.lockScreenViewController.view);
+    UIView *view = manager.lockScreenViewController ? manager.lockScreenViewController.view : nil;
+    if (view) {
+        UIView *container = LSScreenContainer(view);
         LSEnsureOverlays(container);
         LSSetOverlaysHidden(NO);
-        LSRepositionBattery(manager.lockScreenViewController.view, gDateView);
+        LSRepositionBattery(view, gDateView);
     }
-    if (!gPasscodeVisible && !gCameraVisible && manager.isUILocked && !gUnlocking) {
-        gUnlocking = YES;
-        LSSetLockIconUnlocked(YES);
-        UIView *view = manager.lockScreenViewController ? manager.lockScreenViewController.view : nil;
-        if (view) {
-            [UIView animateWithDuration:0.12 animations:^{
-                view.transform = CGAffineTransformMakeScale(0.97, 0.97);
-                view.alpha = 0.9;
-            } completion:^(BOOL finished) {
-                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                    [manager unlockUIFromSource:0 withOptions:nil];
-                    LSSetOverlaysHidden(YES);
-                    LSHideLockScreenSystemUI(YES);
-                    [UIView animateWithDuration:0.15 animations:^{
-                        view.transform = CGAffineTransformIdentity;
-                        view.alpha = 1.0;
-                    } completion:^(BOOL done) {
-                        gUnlocking = NO;
-                        if (!manager.isUILocked) {
-                            LSSetOverlaysHidden(YES);
-                            LSHideLockScreenSystemUI(YES);
-                        } else {
-                            LSSetLockIconUnlocked(NO);
-                        }
-                    }];
-                });
-            }];
-        } else {
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+
+    gUnlocking = YES;
+    LSSetLockIconUnlocked(YES);
+
+    if (view) {
+        [UIView animateWithDuration:0.12 animations:^{
+            view.transform = CGAffineTransformMakeScale(0.97, 0.97);
+            view.alpha = 0.9;
+        } completion:^(BOOL finished) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
                 [manager unlockUIFromSource:0 withOptions:nil];
-                gUnlocking = NO;
+                LSSetOverlaysHidden(YES);
+                LSHideLockScreenSystemUI(YES);
+                [UIView animateWithDuration:0.15 animations:^{
+                    view.transform = CGAffineTransformIdentity;
+                    view.alpha = 1.0;
+                } completion:^(BOOL done) {
+                    gUnlocking = NO;
+                    if (!manager.isUILocked) {
+                        LSSetOverlaysHidden(YES);
+                        LSHideLockScreenSystemUI(YES);
+                    } else {
+                        LSSetLockIconUnlocked(NO);
+                    }
+                }];
             });
-        }
+        }];
+    } else {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [manager unlockUIFromSource:0 withOptions:nil];
+            gUnlocking = NO;
+        });
     }
-    %orig;
+
+    // The custom unlock path above fully handles this Home press.
+    return;
 }
 - (void)lockScreenViewControllerDidDismiss:(id)arg1 {
     %orig;
