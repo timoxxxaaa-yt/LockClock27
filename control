@@ -1,8 +1,8 @@
 Package: com.timoxxxaaa.lockclock27
 Name: LockClock
-Version: 1.1.1
+Version: 1.1.2
 Architecture: iphoneos-arm
-Description: Lock screen clock styles and interface customization for iOS 7-9.3.6.
+Description: Lock Screen clock styling for legacy iOS devices.
 Maintainer: Timoxxxaaa
 Author: Timoxxxaaa
 Section: Tweaks
