@@ -33,7 +33,7 @@ static void LoadPreferences(void) {
     NSDictionary *prefs = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/Library/Preferences/com.timofey.lockclock27.plist"];
     if (prefs) {
         kEnabled = prefs[@"enabled"] ? [prefs[@"enabled"] boolValue] : YES;
-        kClockStyle = prefs[@"clockStyle"] ? [prefs[@"clockStyle"] integerValue] : 3;
+        kClockStyle = prefs[@"clockStyle"] ? [prefs[@"clockStyle"] integerValue] : 4;
         kScaleX = prefs[@"scaleX"] ? [prefs[@"scaleX"] floatValue] : 1.05;
         kScaleY = prefs[@"scaleY"] ? [prefs[@"scaleY"] floatValue] : 3.10;
         kCustomAlpha = prefs[@"customAlpha"] ? [prefs[@"customAlpha"] floatValue] : 0.45;
