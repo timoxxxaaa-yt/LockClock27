@@ -1,187 +1,94 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://apple.com">
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>items</key>
-	<array>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Основные</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.timofey.lockclock27</string>
-			<key>key</key>
-			<string>enabled</string>
-			<key>label</key>
-			<string>Включить твик</string>
-			<key>PostNotification</key>
-			<string>com.timofey.lockclock27/ReloadPrefs</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Стиль часов</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSLinkListCell</string>
-			<key>default</key>
-			<integer>3</integer>
-			<key>defaults</key>
-			<string>com.timofey.lockclock27</string>
-			<key>detail</key>
-			<string>PSListItemsController</string>
-			<key>key</key>
-			<string>clockStyle</string>
-			<key>label</key>
-			<string>Дизайн</string>
-			<key>validTitles</key>
-			<array>
-				<string>iOS 15 (Тонкие)</string>
-				<string>iOS 16 (Жирные)</string>
-				<string>Матовый</string>
-				<string>Liquid Glass iOS 26</string>
-				<string>Матовый iOS 27 (Своя прозрачность)</string>
-			</array>
-			<key>validValues</key>
-			<array>
-				<integer>0</integer>
-				<integer>1</integer>
-				<integer>2</integer>
-				<integer>3</integer>
-				<integer>4</integer>
-			</array>
-			<key>PostNotification</key>
-			<string>com.timofey.lockclock27/ReloadPrefs</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Высота цифр (для iOS 26 / 27)</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>3.1</real>
-			<key>defaults</key>
-			<string>com.timofey.lockclock27</string>
-			<key>key</key>
-			<string>scaleY</string>
-			<key>min</key>
-			<real>1.0</real>
-			<key>max</key>
-			<real>4.5</real>
-			<key>showValue</key>
-			<true/>
-			<key>PostNotification</key>
-			<string>com.timofey.lockclock27/ReloadPrefs</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Ширина / Размер</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>1.05</real>
-			<key>defaults</key>
-			<string>com.timofey.lockclock27</string>
-			<key>key</key>
-			<string>scaleX</string>
-			<key>min</key>
-			<real>0.8</real>
-			<key>max</key>
-			<real>1.4</real>
-			<key>showValue</key>
-			<true/>
-			<key>PostNotification</key>
-			<string>com.timofey.lockclock27/ReloadPrefs</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Прозрачность стекла (для стиля iOS 27)</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>0.45</real>
-			<key>defaults</key>
-			<string>com.timofey.lockclock27</string>
-			<key>key</key>
-			<string>customAlpha</string>
-			<key>min</key>
-			<real>0.1</real>
-			<key>max</key>
-			<real>1.0</real>
-			<key>showValue</key>
-			<true/>
-			<key>PostNotification</key>
-			<string>com.timofey.lockclock27/ReloadPrefs</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Расположение и элементы</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.timofey.lockclock27</string>
-			<key>key</key>
-			<string>dateAbove</string>
-			<key>label</key>
-			<string>Дата и заряд над часами</string>
-			<key>PostNotification</key>
-			<string>com.timofey.lockclock27/ReloadPrefs</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>defaults</key>
-			<string>com.timofey.lockclock27</string>
-			<key>key</key>
-			<string>hideCamera</string>
-			<key>label</key>
-			<string>Скрыть иконку камеры снизу</string>
-			<key>PostNotification</key>
-			<string>com.timofey.lockclock27/ReloadPrefs</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-		</dict>
-		<dict>
-			<key>action</key>
-			<string>respring</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>label</key>
-			<string>Применить (Respring)</string>
-		</dict>
-	</array>
-	<key>title</key>
-	<string>LockClock27</string>
+  <key>title</key>
+  <string>LockClock27</string>
+  <key>items</key>
+  <array>
+    <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Основные</string></dict>
+    <dict>
+      <key>cell</key><string>PSSwitchCell</string>
+      <key>default</key><true/>
+      <key>defaults</key><string>com.timofey.lockclock27</string>
+      <key>key</key><string>enabled</string>
+      <key>label</key><string>Включить LockClock27</string>
+      <key>PostNotification</key><string>com.timofey.lockclock27/ReloadPrefs</string>
+    </dict>
+    <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Поколение оформления часов</string></dict>
+    <dict>
+      <key>cell</key><string>PSLinkListCell</string>
+      <key>default</key><integer>3</integer>
+      <key>defaults</key><string>com.timofey.lockclock27</string>
+      <key>detail</key><string>PSListItemsController</string>
+      <key>key</key><string>clockStyle</string>
+      <key>label</key><string>Профиль</string>
+      <key>validTitles</key>
+      <array>
+        <string>iOS 7 (iOS 7–15)</string>
+        <string>iOS 16</string>
+        <string>iOS 26</string>
+        <string>iOS 27</string>
+      </array>
+      <key>validValues</key>
+      <array><integer>0</integer><integer>1</integer><integer>3</integer><integer>4</integer></array>
+      <key>PostNotification</key><string>com.timofey.lockclock27/ReloadPrefs</string>
+    </dict>
+    <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Профиль iOS 16</string></dict>
+    <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Время: Bold, размер 95, положение −30. Дата: положение +87.</string></dict>
+    <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Настройки Liquid Glass (iOS 26 / 27)</string></dict>
+    <dict>
+      <key>cell</key><string>PSSliderCell</string>
+      <key>default</key><real>3.1</real>
+      <key>defaults</key><string>com.timofey.lockclock27</string>
+      <key>key</key><string>scaleY</string>
+      <key>min</key><real>1.0</real><key>max</key><real>4.5</real>
+      <key>showValue</key><true/>
+      <key>label</key><string>Высота цифр</string>
+      <key>PostNotification</key><string>com.timofey.lockclock27/ReloadPrefs</string>
+    </dict>
+    <dict>
+      <key>cell</key><string>PSSliderCell</string>
+      <key>default</key><real>1.05</real>
+      <key>defaults</key><string>com.timofey.lockclock27</string>
+      <key>key</key><string>scaleX</string>
+      <key>min</key><real>0.8</real><key>max</key><real>1.4</real>
+      <key>showValue</key><true/>
+      <key>label</key><string>Ширина цифр</string>
+      <key>PostNotification</key><string>com.timofey.lockclock27/ReloadPrefs</string>
+    </dict>
+    <dict>
+      <key>cell</key><string>PSSliderCell</string>
+      <key>default</key><real>0.45</real>
+      <key>defaults</key><string>com.timofey.lockclock27</string>
+      <key>key</key><string>customAlpha</string>
+      <key>min</key><real>0.1</real><key>max</key><real>1.0</real>
+      <key>showValue</key><true/>
+      <key>label</key><string>Прозрачность часов iOS 27</string>
+      <key>PostNotification</key><string>com.timofey.lockclock27/ReloadPrefs</string>
+    </dict>
+    <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Расположение и экран блокировки</string></dict>
+    <dict>
+      <key>cell</key><string>PSSwitchCell</string>
+      <key>default</key><true/>
+      <key>defaults</key><string>com.timofey.lockclock27</string>
+      <key>key</key><string>dateAbove</string>
+      <key>label</key><string>Дата и заряд над часами</string>
+      <key>PostNotification</key><string>com.timofey.lockclock27/ReloadPrefs</string>
+    </dict>
+    <dict>
+      <key>cell</key><string>PSSwitchCell</string>
+      <key>default</key><false/>
+      <key>defaults</key><string>com.timofey.lockclock27</string>
+      <key>key</key><string>hideCamera</string>
+      <key>label</key><string>Скрыть камеру снизу</string>
+      <key>PostNotification</key><string>com.timofey.lockclock27/ReloadPrefs</string>
+    </dict>
+    <dict>
+      <key>cell</key><string>PSButtonCell</string>
+      <key>label</key><string>Применить (Respring)</string>
+      <key>action</key><string>respring</string>
+    </dict>
+  </array>
 </dict>
 </plist>
