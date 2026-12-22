@@ -302,6 +302,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
         self.previewDateLabel.frame = CGRectMake(12, 34, width - 24, 24);
         self.previewTimeLabel.frame = CGRectMake(8, 58, width - 16, 92);
         self.table.tableHeaderView = self.clockPreview;
+        [self updatePreview];
     }
 }
 
