@@ -1,6 +1,6 @@
 Package: com.timoxxxaaa.lockclock27
-Name: LockScreen Plus
-Version: 1.0.3
+Name: LockClock
+Version: 1.0.4
 Architecture: iphoneos-arm
 Description: Customize the iOS 9 lock screen with modern clock styles, adjustable clock height and opacity, a custom lock icon, and additional lock screen interface elements.
 Maintainer: Timoxxxaaa
