@@ -5,12 +5,12 @@ Maintainer: Timoxxxaaa
 Installed-Size: 200
 Depends: mobilesubstrate (>= 0.9.5000), preferenceloader
 Filename: debs/com.timoxxxaaa.lockclock27_1.0.8_iphoneos-arm.deb
-Size: 24458
-MD5sum: 3b293b5e2a7b7727bcdb6335ed6d125e
-SHA1: 708b0cf4dcd2313336823ee9334ed92afb780b34
-SHA256: 2116ddba6a931f2c38d3260facffaa5d8886cdb5c742dd6a49641ccc1844fc9d
+Size: 24440
+MD5sum: ba8a02c88c8892628a7e7a48d1370ad9
+SHA1: 79b1317e82a512f938f6b8ebea1efbeeb9abe376
+SHA256: 5100786cc8d75337387608a2897267cddeeef76ee9651d8eebe34ad090ee682f
 Section: Tweaks
-Description: Lock screen clock styles and interface customization for iOS 7 through 9.3.6.
+Description: Lock screen clock styles and interface customization for iOS 7-9.3.6.
 Author: Timoxxxaaa
 Name: LockClock
 
