@@ -26,6 +26,10 @@ static NSDictionary *LC27DefaultProfileValues(NSInteger style) {
                      @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
                      @"timeOffsetY": @0.0, @"dateOffsetY": @0.0};
         case 1:
+            return @{@"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @0.25,
+                     @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
+                     @"timeOffsetY": @0.0, @"dateOffsetY": @0.0};
+        case 2:
             return @{@"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @1.0,
                      @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
                      @"timeOffsetY": @-30.0, @"dateOffsetY": @87.0};
@@ -101,7 +105,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
         prefs[key] = value;
     } else {
         NSInteger style = [prefs[@"clockStyle"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockStyle"] integerValue] : 4;
-        NSArray *styles = @[@0, @1, @3, @4];
+        NSArray *styles = @[@0, @1, @2, @3, @4];
         NSMutableDictionary *profiles = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? [prefs[@"profiles"] mutableCopy] : [NSMutableDictionary dictionary];
 
         if (profiles.count == 0) {
@@ -109,7 +113,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
                                     @"customAlpha", @"clockColor", @"glassEffect", @"timeOffsetY", @"dateOffsetY"];
             for (NSNumber *styleNumber in styles) {
                 NSMutableDictionary *values = [LC27DefaultProfileValues([styleNumber integerValue]) mutableCopy];
-                if ([styleNumber integerValue] == style) {
+                if ([styleNumber integerValue] == 2) {
                     for (NSString *legacyKey in legacyKeys) {
                         if (prefs[legacyKey]) values[legacyKey] = prefs[legacyKey];
                     }
@@ -221,6 +225,12 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
             previewShadowRadius = 2.0;
             break;
         case 1:
+            baseFontSize = 84.0;
+            fontWeight = MAX(0.0, fontWeight);
+            previewShadowOpacity = 0.16;
+            previewShadowRadius = 2.5;
+            break;
+        case 2:
             baseFontSize = 95.0;
             fontWeight = MAX(0.25, fontWeight);
             previewShadowOpacity = 0.16;
