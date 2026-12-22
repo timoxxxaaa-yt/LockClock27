@@ -360,7 +360,6 @@ static void LSEnsureOverlays(UIView *container) {
         } else {
             pressHomeLabel.font = [UIFont boldSystemFontOfSize:13.5];
         }
-        pressHomeLabel.numberOfLines = 2;
         pressHomeLabel.adjustsFontSizeToFitWidth = YES;
         pressHomeLabel.minimumScaleFactor = 0.7;
         [container addSubview:pressHomeLabel];
