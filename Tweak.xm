@@ -38,6 +38,20 @@ static UILabel *gIOS27ClockLabel = nil;
 static __weak UIView *gIOS27TimeView = nil;
 static NSTimer *gIOS27ClockTimer = nil;
 
+static void LCRefreshIOS27Clock(void);
+
+@interface LC27ClockTimerTarget : NSObject
+- (void)refreshClock:(NSTimer *)timer;
+@end
+
+@implementation LC27ClockTimerTarget
+- (void)refreshClock:(NSTimer *)timer {
+    LCRefreshIOS27Clock();
+}
+@end
+
+static LC27ClockTimerTarget *gIOS27ClockTimerTarget = nil;
+
 static CGPoint LCNativeCenter(UIView *view) {
     CGPoint current = view.center;
     NSValue *baseValue = objc_getAssociatedObject(view, &LCBaseCenterKey);
@@ -153,9 +167,10 @@ static void LCApplyIOS27AuthorStyle(UIView *container, UIView *timeView, UIView 
 
     LCRefreshIOS27Clock();
     if (!gIOS27ClockTimer) {
+        if (!gIOS27ClockTimerTarget) gIOS27ClockTimerTarget = [[LC27ClockTimerTarget alloc] init];
         gIOS27ClockTimer = [NSTimer scheduledTimerWithTimeInterval:1.0
-                                                            target:[NSBlockOperation blockOperationWithBlock:^{ LCRefreshIOS27Clock(); }]
-                                                          selector:@selector(main)
+                                                            target:gIOS27ClockTimerTarget
+                                                          selector:@selector(refreshClock:)
                                                           userInfo:nil
                                                            repeats:YES];
     }
