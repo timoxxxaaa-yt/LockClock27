@@ -20,7 +20,7 @@ extern void LS18DateViewDidLayout(UIView *dateView);
 extern void LS18LockScreenDidLayout(UIView *lockView);
 
 static BOOL kEnabled = YES;
-static NSInteger kClockStyle = 3;
+static NSInteger kClockStyle = 4;
 static CGFloat kScaleX = 1.05;
 static CGFloat kScaleY = 3.10;
 static CGFloat kCustomAlpha = 0.45;
@@ -38,7 +38,7 @@ static void LoadPreferences(void) {
         kDateAbove = prefs[@"dateAbove"] ? [prefs[@"dateAbove"] boolValue] : YES;
         kHideCameraGrabber = prefs[@"hideCamera"] ? [prefs[@"hideCamera"] boolValue] : NO;
     }
-    if (kClockStyle < 0 || kClockStyle > 4 || kClockStyle == 2) kClockStyle = 3;
+    if (kClockStyle != 0 && kClockStyle != 4) kClockStyle = 4;
     LS18SetEnabled(kEnabled);
 }
 
@@ -63,7 +63,7 @@ static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
     UIColor *targetColor = [UIColor whiteColor];
 
     switch (kClockStyle) {
-        case 0: // iOS 7 through iOS 15
+        case 0: // iOS 10
             targetFont = [UIFont fontWithName:@"HelveticaNeue-UltraLight" size:78.0];
             if (!targetFont) targetFont = [UIFont systemFontOfSize:78.0];
             targetColor = [UIColor colorWithWhite:1.0 alpha:0.95];
@@ -157,8 +157,8 @@ static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
             dateView.center = CGPointMake(CGRectGetMidX(self.bounds), dateView.center.y + 87.0);
         }
     } else {
-        CGFloat activeScaleY = (kClockStyle == 3 || kClockStyle == 4) ? kScaleY : 1.0;
-        CGFloat activeScaleX = (kClockStyle == 2 || kClockStyle == 3) ? kScaleX : 1.0;
+        CGFloat activeScaleY = (kClockStyle == 4) ? kScaleY : 1.0;
+        CGFloat activeScaleX = 1.0;
         timeView.transform = CGAffineTransformMakeScale(activeScaleX, activeScaleY);
 
         CGFloat containerWidth = self.bounds.size.width;
