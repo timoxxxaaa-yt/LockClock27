@@ -50,7 +50,12 @@ static void LoadPreferences(void) {
         kClockSize = prefs[@"clockSize"] ? [prefs[@"clockSize"] floatValue] : 1.30;
         kClockHeight = prefs[@"clockHeight"] ? [prefs[@"clockHeight"] floatValue] : 4.0;
         kFontWeight = prefs[@"fontWeight"] ? [prefs[@"fontWeight"] floatValue] : 0.55;
-        kCustomAlpha = prefs[@"customAlpha"] ? [prefs[@"customAlpha"] floatValue] : 0.45;
+        if (prefs[@"glassTransparency"]) {
+            CGFloat transparency = MIN(100.0, MAX(0.0, [prefs[@"glassTransparency"] floatValue]));
+            kCustomAlpha = 1.0 - (transparency / 100.0 * 0.65);
+        } else {
+            kCustomAlpha = prefs[@"customAlpha"] ? [prefs[@"customAlpha"] floatValue] : 0.45;
+        }
         kClockColor = prefs[@"clockColor"] ? [prefs[@"clockColor"] integerValue] : 0;
         kGlassEffect = prefs[@"glassEffect"] ? [prefs[@"glassEffect"] boolValue] : YES;
         kTimeOffsetY = prefs[@"timeOffsetY"] ? [prefs[@"timeOffsetY"] floatValue] : -30.0;
