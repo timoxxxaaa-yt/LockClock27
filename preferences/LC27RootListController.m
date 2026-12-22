@@ -75,6 +75,8 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     self.previewDateLabel = [[UILabel alloc] initWithFrame:CGRectMake(12, 38, width - 24, 24)];
     self.previewDateLabel.text = @"Wednesday, December 23";
     self.previewDateLabel.textAlignment = NSTextAlignmentCenter;
+    self.previewDateLabel.adjustsFontSizeToFitWidth = YES;
+    self.previewDateLabel.minimumScaleFactor = 0.72;
     self.previewDateLabel.font = LC27SystemFont(16.0, 0.15);
     [header addSubview:self.previewDateLabel];
 
