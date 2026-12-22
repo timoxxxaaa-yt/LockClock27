@@ -5,4 +5,5 @@
 @property (nonatomic, strong) UIView *previewContainer;
 @property (nonatomic, strong) UILabel *previewTimeLabel;
 @property (nonatomic, strong) UILabel *previewDateLabel;
+- (void)updatePreview;
 @end
