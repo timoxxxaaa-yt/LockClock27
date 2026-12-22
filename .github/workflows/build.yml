@@ -112,6 +112,9 @@ jobs:
           cp packages/*.deb apt-repo/debs/
           cd apt-repo
           dpkg-scanpackages -m debs /dev/null > Packages
+          # Use an absolute Pages URL so legacy Cydia resolves package downloads
+          # correctly regardless of whether the source was added with / or /repo/.
+          sed -i 's|^Filename: debs/|Filename: https://timoxxxaaa-yt.github.io/LockClock27/debs/|' Packages
           gzip -9c Packages > Packages.gz
           {
             echo "Origin: Timoxxxaaa"
