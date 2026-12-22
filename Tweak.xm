@@ -216,8 +216,12 @@ static void LCApplyIOS27AuthorStyle(UIView *container, UIView *timeView, UIView 
     }
 
     if (kClockStyle == 4) {
-        timeView.transform = CGAffineTransformIdentity;
-        LCApplyIOS27AuthorStyle(self, timeView, dateView);
+        // iOS 27: leave Apple's native clock and date completely untouched.
+        // Do not create a replacement label, move/resize the time view, or
+        // overwrite its transform, typography, attributed text, or effects.
+        if (gIOS27ClockLabel) gIOS27ClockLabel.hidden = YES;
+        gIOS27TimeView = nil;
+        timeView.hidden = NO;
     } else {
         timeView.hidden = NO;
         if (gIOS27ClockLabel) gIOS27ClockLabel.hidden = YES;
