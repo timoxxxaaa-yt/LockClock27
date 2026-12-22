@@ -1,10 +1,12 @@
-
 name: Build LockClock27 DEB (iOS 9.3.5 armv7)
 
 on:
   push:
     branches: [main, master, "merge/**"]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -34,14 +36,11 @@ jobs:
           THEOS: /home/runner/theos
         run: |
           mkdir -p "$THEOS/toolchain"
-
           curl -fL \
             https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz \
             -o toolchain.tar.xz
-
           tar -xJf toolchain.tar.xz -C "$THEOS/toolchain"
           rm toolchain.tar.xz
-
           test -x "$THEOS/toolchain/linux/iphone/bin/clang"
           test -x "$THEOS/toolchain/linux/iphone/bin/clang++"
 
@@ -49,33 +48,24 @@ jobs:
         run: |
           git clone --depth 1 --filter=blob:none --sparse \
             https://github.com/EthanRDoesMC/sdks.git sdk-source
-
           cd sdk-source
           git sparse-checkout set iPhoneOS9.3.5.sdk
-
           test -d iPhoneOS9.3.5.sdk
-
           mkdir -p /home/runner/theos/sdks
-          cp -R iPhoneOS9.3.5.sdk \
-            /home/runner/theos/sdks/iPhoneOS9.3.sdk
-
+          cp -R iPhoneOS9.3.5.sdk /home/runner/theos/sdks/iPhoneOS9.3.sdk
           cd ..
           rm -rf sdk-source
 
       - name: Verify SDK
         run: |
           SDK=/home/runner/theos/sdks/iPhoneOS9.3.sdk
-
           test -d "$SDK"
-
           STUB="$(find "$SDK" -type f -name 'liblaunch.tbd' -print -quit)"
-
           if [ -z "$STUB" ]; then
             echo "ERROR: liblaunch.tbd not found"
             find "$SDK" -iname '*launch*' -print
             exit 1
           fi
-
           echo "Found liblaunch: $STUB"
 
       - name: Verify compiler
@@ -104,3 +94,39 @@ jobs:
           name: LockClock27-iOS9-armv7
           path: packages/*.deb
           if-no-files-found: error
+
+      - name: Prepare APT repository
+        if: startsWith(github.ref, 'refs/heads/merge/')
+        run: |
+          set -e
+          mkdir -p apt-repo/debs
+          cp packages/*.deb apt-repo/debs/
+          cd apt-repo
+          dpkg-scanpackages -m debs /dev/null > Packages
+          gzip -9c Packages > Packages.gz
+          {
+            echo "Origin: Timoxxxaaa"
+            echo "Label: LockClock27"
+            echo "Suite: stable"
+            echo "Codename: ios"
+            echo "Architectures: iphoneos-arm"
+            echo "Components: main"
+            echo "Description: LockClock27 packages for legacy iOS devices"
+            echo "Date: $(date -Ru)"
+            echo "MD5Sum:"
+            md5sum Packages Packages.gz | awk '{printf " %s %s %s\\n", $1, $2, $2}'
+            echo "SHA256:"
+            sha256sum Packages Packages.gz | awk '{printf " %s %s %s\\n", $1, $2, $2}'
+          } > Release
+          test -s Packages.gz
+          test -s Release
+
+      - name: Publish testing APT repository
+        if: startsWith(github.ref, 'refs/heads/merge/')
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: ./apt-repo
+          force_orphan: false
+          commit_message: "Publish LockClock27 test package ${{ github.sha }}"
