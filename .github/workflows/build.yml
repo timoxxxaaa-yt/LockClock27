@@ -22,15 +22,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install dependencies
+      - name: Verify runner dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            git curl unzip xz-utils \
-            fakeroot dpkg-dev bzip2 \
-            perl make python3 \
-            clang lld
-
+          set -e
+          for command in git curl unzip xz bzip2 fakeroot dpkg-deb dpkg-scanpackages perl make python3; do
+            command -v "$command" >/dev/null || {
+              echo "ERROR: required runner command not found: $command"
+              exit 1
+            }
+          done
       - name: Install Theos
         run: |
           git clone --recursive --depth=1 \
