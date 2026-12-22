@@ -138,7 +138,7 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
     timeView.layer.shadowOffset = CGSizeZero;
 
     if (kGlassEffect) {
-        timeView.layer.compositingFilter = @"plusL";
+        if (kClockStyle == 4) timeView.layer.compositingFilter = @"plusL";
         timeView.layer.shadowColor = baseColor.CGColor;
         timeView.layer.shadowOpacity = glassShadowOpacity;
         timeView.layer.shadowRadius = glassShadowRadius;
