@@ -101,8 +101,14 @@ jobs:
         run: |
           set -e
 
-          # Keep the existing repository endpoint working.
+          # Preserve previously published DEBs so devices with a cached
+          # Packages index can still download the older version they reference.
           mkdir -p apt-repo/debs
+          git fetch origin gh-pages
+          if git cat-file -e origin/gh-pages:debs; then
+            git archive origin/gh-pages debs | tar -x -C apt-repo
+          fi
+          # Replace/add the freshly built package without deleting older versions.
           cp packages/*.deb apt-repo/debs/
           cd apt-repo
           dpkg-scanpackages -m debs /dev/null > Packages
