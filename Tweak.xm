@@ -165,7 +165,6 @@ static void LCCaptureOriginalViewState(UIView *view) {
     if (!view || objc_getAssociatedObject(view, &kLCOriginalViewStateKey)) return;
 
     NSMutableDictionary *state = [NSMutableDictionary dictionary];
-    state[@"center"] = [NSValue valueWithCGPoint:view.center];
     state[@"transform"] = [NSValue valueWithCGAffineTransform:view.transform];
     state[@"alpha"] = @(view.alpha);
     state[@"shadowOpacity"] = @(view.layer.shadowOpacity);
@@ -190,7 +189,6 @@ static void LCRestoreOriginalViewState(UIView *view) {
     NSDictionary *state = objc_getAssociatedObject(view, &kLCOriginalViewStateKey);
     if (!state) return;
 
-    view.center = [state[@"center"] CGPointValue];
     view.transform = [state[@"transform"] CGAffineTransformValue];
     view.alpha = [state[@"alpha"] floatValue];
     view.layer.shadowOpacity = [state[@"shadowOpacity"] floatValue];
