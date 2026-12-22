@@ -97,7 +97,13 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
 
     CGFloat size = [prefs[@"clockSize"] respondsToSelector:@selector(floatValue)] ? [prefs[@"clockSize"] floatValue] : 1.30;
     CGFloat weightValue = [prefs[@"fontWeight"] respondsToSelector:@selector(floatValue)] ? [prefs[@"fontWeight"] floatValue] : 0.55;
-    CGFloat alpha = [prefs[@"customAlpha"] respondsToSelector:@selector(floatValue)] ? [prefs[@"customAlpha"] floatValue] : 0.45;
+    CGFloat alpha = 0.45;
+    if ([prefs[@"glassTransparency"] respondsToSelector:@selector(floatValue)]) {
+        CGFloat transparency = MIN(100.0, MAX(0.0, [prefs[@"glassTransparency"] floatValue]));
+        alpha = 1.0 - (transparency / 100.0 * 0.65);
+    } else if ([prefs[@"customAlpha"] respondsToSelector:@selector(floatValue)]) {
+        alpha = [prefs[@"customAlpha"] floatValue];
+    }
     CGFloat height = [prefs[@"clockHeight"] respondsToSelector:@selector(floatValue)] ? [prefs[@"clockHeight"] floatValue] : 4.0;
     NSInteger colorIndex = [prefs[@"clockColor"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockColor"] integerValue] : 0;
     BOOL glass = prefs[@"glassEffect"] ? [prefs[@"glassEffect"] boolValue] : YES;
