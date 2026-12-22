@@ -10,7 +10,7 @@ permissions:
 
 # Serialize builds that publish to the shared gh-pages APT branch.
 concurrency:
-  group: lockclock27-${{ github.ref }}
+  group: lockclock27-apt-publication
   cancel-in-progress: false
 
 jobs:
