@@ -75,7 +75,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     if (!key.length) return nil;
 
     NSDictionary *prefs = LC27ReadPreferences();
-    if ([key isEqualToString:@"enabled"] || [key isEqualToString:@"clockStyle"] || [key isEqualToString:@"hideCamera"]) {
+    if ([key isEqualToString:@"enabled"] || [key isEqualToString:@"lockScreen18Enabled"] || [key isEqualToString:@"clockStyle"] || [key isEqualToString:@"hideCamera"]) {
         return prefs[key] ?: [specifier propertyForKey:@"default"];
     }
 
@@ -97,7 +97,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     if (!prefs) prefs = [NSMutableDictionary dictionary];
 
     BOOL profileChanged = [key isEqualToString:@"clockStyle"];
-    if ([key isEqualToString:@"enabled"] || profileChanged || [key isEqualToString:@"hideCamera"]) {
+    if ([key isEqualToString:@"enabled"] || [key isEqualToString:@"lockScreen18Enabled"] || profileChanged || [key isEqualToString:@"hideCamera"]) {
         prefs[key] = value;
     } else {
         NSInteger style = [prefs[@"clockStyle"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockStyle"] integerValue] : 4;
