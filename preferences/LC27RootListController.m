@@ -1,19 +1,133 @@
 #import "LC27RootListController.h"
 #import <spawn.h>
+#import <QuartzCore/QuartzCore.h>
+
+@interface LC27RootListController ()
+@property (nonatomic, strong) UIView *clockPreview;
+@property (nonatomic, strong) UILabel *previewDateLabel;
+@property (nonatomic, strong) UILabel *previewTimeLabel;
+@end
 
 @implementation LC27RootListController
 
 - (NSArray *)specifiers {
-	if (!_specifiers) {
-		_specifiers = [self loadSpecifiersFromPlistName:@"Root" target:self];
-	}
-	return _specifiers;
+    if (!_specifiers) {
+        _specifiers = [self loadSpecifiersFromPlistName:@"Root" target:self];
+    }
+    return _specifiers;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    [self buildClockPreview];
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
+                                    (__bridge const void *)(self),
+                                    LC27PreferencesChanged,
+                                    CFSTR("com.timofey.lockclock27/ReloadPrefs"),
+                                    NULL,
+                                    CFNotificationSuspensionBehaviorCoalesce);
+}
+
+static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observer,
+                                   CFStringRef name, const void *object,
+                                   CFDictionaryRef userInfo) {
+    LC27RootListController *controller = (__bridge LC27RootListController *)observer;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [controller updatePreview];
+    });
+}
+
+- (void)dealloc {
+    CFNotificationCenterRemoveObserver(CFNotificationCenterGetDarwinNotifyCenter(),
+                                       (__bridge const void *)(self),
+                                       CFSTR("com.timofey.lockclock27/ReloadPrefs"),
+                                       NULL);
+}
+
+- (void)buildClockPreview {
+    CGFloat width = CGRectGetWidth(self.table.bounds);
+    if (width < 1.0) width = [UIScreen mainScreen].bounds.size.width;
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 164)];
+    header.backgroundColor = [UIColor colorWithWhite:0.10 alpha:1.0];
+
+    UILabel *caption = [[UILabel alloc] initWithFrame:CGRectMake(16, 10, width - 32, 18)];
+    caption.text = @"4S67Clock • LIVE PREVIEW";
+    caption.textColor = [UIColor colorWithWhite:0.72 alpha:1.0];
+    caption.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightSemibold];
+    caption.textAlignment = NSTextAlignmentCenter;
+    [header addSubview:caption];
+
+    self.previewDateLabel = [[UILabel alloc] initWithFrame:CGRectMake(12, 38, width - 24, 24)];
+    self.previewDateLabel.text = @"Wednesday, December 23";
+    self.previewDateLabel.textAlignment = NSTextAlignmentCenter;
+    self.previewDateLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightMedium];
+    [header addSubview:self.previewDateLabel];
+
+    self.previewTimeLabel = [[UILabel alloc] initWithFrame:CGRectMake(8, 58, width - 16, 92)];
+    self.previewTimeLabel.text = @"9:41";
+    self.previewTimeLabel.textAlignment = NSTextAlignmentCenter;
+    self.previewTimeLabel.adjustsFontSizeToFitWidth = YES;
+    self.previewTimeLabel.minimumScaleFactor = 0.65;
+    [header addSubview:self.previewTimeLabel];
+
+    self.clockPreview = header;
+    self.table.tableHeaderView = header;
+    [self updatePreview];
+}
+
+- (void)updatePreview {
+    if (!self.clockPreview) return;
+    NSDictionary *prefs = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/Library/Preferences/com.timofey.lockclock27.plist"];
+    if (!prefs) prefs = [[NSUserDefaults standardUserDefaults] dictionaryRepresentation];
+
+    CGFloat size = [prefs[@"clockSize"] respondsToSelector:@selector(floatValue)] ? [prefs[@"clockSize"] floatValue] : 1.30;
+    CGFloat weightValue = [prefs[@"fontWeight"] respondsToSelector:@selector(floatValue)] ? [prefs[@"fontWeight"] floatValue] : 0.55;
+    CGFloat alpha = [prefs[@"customAlpha"] respondsToSelector:@selector(floatValue)] ? [prefs[@"customAlpha"] floatValue] : 0.45;
+    NSInteger colorIndex = [prefs[@"clockColor"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockColor"] integerValue] : 0;
+    BOOL glass = prefs[@"glassEffect"] ? [prefs[@"glassEffect"] boolValue] : YES;
+    CGFloat fontWeight = -0.75 + (MIN(1.0, MAX(0.0, weightValue)) * 1.15);
+
+    UIColor *color = [UIColor whiteColor];
+    switch (colorIndex) {
+        case 1: color = [UIColor colorWithRed:0.78 green:0.88 blue:1.0 alpha:1.0]; break;
+        case 2: color = [UIColor colorWithRed:1.0 green:0.86 blue:0.70 alpha:1.0]; break;
+        case 3: color = [UIColor colorWithRed:0.55 green:0.92 blue:0.98 alpha:1.0]; break;
+        case 4: color = [UIColor colorWithRed:1.0 green:0.68 blue:0.78 alpha:1.0]; break;
+    }
+
+    self.previewTimeLabel.font = [UIFont systemFontOfSize:64.0 * MIN(1.8, MAX(0.8, size)) weight:fontWeight];
+    self.previewTimeLabel.textColor = [color colorWithAlphaComponent:MIN(1.0, MAX(0.05, alpha))];
+    self.previewDateLabel.textColor = [color colorWithAlphaComponent:MIN(1.0, MAX(0.05, alpha + 0.18))];
+    self.previewDateLabel.font = [UIFont systemFontOfSize:16.0 weight:-0.25 + (weightValue * 0.65)];
+    self.previewTimeLabel.layer.shadowOpacity = glass ? 0.28 : 0.0;
+    self.previewTimeLabel.layer.shadowRadius = glass ? 4.0 : 0.0;
+    self.previewTimeLabel.layer.shadowColor = color.CGColor;
+    self.previewTimeLabel.layer.compositingFilter = glass ? @"plusL" : nil;
+    self.previewDateLabel.frame = CGRectMake(12, 34, CGRectGetWidth(self.clockPreview.bounds) - 24, 24);
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self updatePreview];
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGRect frame = self.clockPreview.frame;
+    CGFloat width = CGRectGetWidth(self.table.bounds);
+    if (fabs(frame.size.width - width) > 1.0) {
+        frame.size.width = width;
+        self.clockPreview.frame = frame;
+        self.previewDateLabel.frame = CGRectMake(12, 34, width - 24, 24);
+        self.previewTimeLabel.frame = CGRectMake(8, 58, width - 16, 92);
+        self.table.tableHeaderView = self.clockPreview;
+    }
 }
 
 - (void)respring {
-	pid_t pid;
-	const char *args[] = {"killall", "SpringBoard", NULL};
-	posix_spawn(&pid, "/usr/bin/killall", NULL, NULL, (char * const *)args, NULL);
+    pid_t pid;
+    const char *args[] = {"killall", "SpringBoard", NULL};
+    posix_spawn(&pid, "/usr/bin/killall", NULL, NULL, (char * const *)args, NULL);
 }
 
 @end
