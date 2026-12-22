@@ -149,15 +149,10 @@ static BOOL LSIsLockedNow(void) {
 }
 
 static void LSHideLockScreenSystemUI(BOOL hide) {
-    UIView *view = gLockVC ? gLockVC.view : nil;
-    if (view) {
-        view.hidden = hide;
-        view.alpha = hide ? 0.0 : 1.0;
-    }
-    if (gDateView) {
-        gDateView.hidden = hide;
-        gDateView.alpha = hide ? 0.0 : 1.0;
-    }
+    // Never hide the lock-screen controller or date view as a whole.
+    // On iOS 9 the passcode UI can be presented inside this hierarchy.
+    // Hiding either view prevents the passcode screen from appearing.
+    (void)hide;
 }
 
 static void LSSetOverlaysHidden(BOOL hidden) {
@@ -264,20 +259,9 @@ static void LSRepositionBattery(UIView *root, UIView *dateView) {
 }
 
 static void LSDisableSliderContainer(UIView *sliderView) {
-    if (!sliderView) return;
-    UIView *container = sliderView.superview;
-    if (!container) return;
-    if ([container isKindOfClass:[UIWindow class]]) return;
-    if (gLockVC && container == gLockVC.view) return;
-    NSString *name = NSStringFromClass([container class]);
-    if (LSContains(name, @"SBLockScreenView")) return;
-    if (!LSContains(name, @"Slider") && !LSContains(name, @"Scroll") && !LSContains(name, @"Glinty")) return;
-    container.hidden = YES;
-    container.alpha = 0.0;
-    container.userInteractionEnabled = NO;
-    for (UIGestureRecognizer *g in container.gestureRecognizers) {
-        if ([g isKindOfClass:[UIPanGestureRecognizer class]]) g.enabled = NO;
-    }
+    // Hide only the legacy slider/glinty view itself. Hiding its parent can
+    // also disable the Home-button/passcode presentation hierarchy on iOS 9.
+    (void)sliderView;
 }
 
 static void LSSetPasscodeVisible(BOOL visible) {
@@ -594,63 +578,8 @@ void LS18LockScreenDidLayout(UIView *lockView) {
 %group LS18SpringBoardHooks
 %hook SpringBoard
 - (void)_menuButtonDown:(id)arg1 {
-    if (!gOverlayEnabled) { %orig; return; }
-    SBLockScreenManager *manager = LSManager();
-    SBBacklightController *backlight = [%c(SBBacklightController) sharedInstance];
-    BOOL screenOn = backlight ? backlight.screenIsOn : YES;
-    if (!screenOn) {
-        %orig;
-        return;
-    }
-    if (!manager) {
-        %orig;
-        return;
-    }
-    if (gCameraVisible || gPasscodeVisible) {
-        %orig;
-        return;
-    }
-    if (!gLockVC) gLockVC = manager.lockScreenViewController;
-    if (manager.lockScreenViewController) {
-        UIView *container = LSScreenContainer(manager.lockScreenViewController.view);
-        LSEnsureOverlays(container);
-        LSSetOverlaysHidden(NO);
-        LSRepositionBattery(manager.lockScreenViewController.view, gDateView);
-    }
-    if (!gPasscodeVisible && !gCameraVisible && manager.isUILocked && !gUnlocking) {
-        gUnlocking = YES;
-        LSSetLockIconUnlocked(YES);
-        UIView *view = manager.lockScreenViewController ? manager.lockScreenViewController.view : nil;
-        if (view) {
-            [UIView animateWithDuration:0.12 animations:^{
-                view.transform = CGAffineTransformMakeScale(0.97, 0.97);
-                view.alpha = 0.9;
-            } completion:^(BOOL finished) {
-                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                    [manager unlockUIFromSource:0 withOptions:nil];
-                    LSSetOverlaysHidden(YES);
-                    LSHideLockScreenSystemUI(YES);
-                    [UIView animateWithDuration:0.15 animations:^{
-                        view.transform = CGAffineTransformIdentity;
-                        view.alpha = 1.0;
-                    } completion:^(BOOL done) {
-                        gUnlocking = NO;
-                        if (!manager.isUILocked) {
-                            LSSetOverlaysHidden(YES);
-                            LSHideLockScreenSystemUI(YES);
-                        } else {
-                            LSSetLockIconUnlocked(NO);
-                        }
-                    }];
-                });
-            }];
-        } else {
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                [manager unlockUIFromSource:0 withOptions:nil];
-                gUnlocking = NO;
-            });
-        }
-    }
+    // Keep SpringBoard's native Home-button handling. It must present the
+    // passcode UI when required; the tweak must never unlock around it.
     %orig;
 }
 - (void)lockScreenViewControllerDidDismiss:(id)arg1 {
