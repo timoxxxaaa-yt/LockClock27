@@ -1,0 +1,16 @@
+Package: com.timoxxxaaa.lockclock27
+Version: 1.0.0
+Architecture: iphoneos-arm
+Maintainer: Timoxxxaaa
+Installed-Size: 160
+Depends: mobilesubstrate, preferenceloader
+Filename: debs/com.timoxxxaaa.lockclock27_1.0.0_iphoneos-arm.deb
+Size: 21160
+MD5sum: 8f691dcdfa75b6ee27ce849eb2573389
+SHA1: 076c55857fd50b067c2af1cf78c2deaa85c53324
+SHA256: 5a090c24e4d0e7aa03bc90e5c59c9cf4894fc856528e755b0b40ff496be550ec
+Section: Tweaks
+Description: Lock screen in the style of iOS 26 / iOS 27 (Liquid Glass) for iOS 9.3.5
+Author: Timoxxxaaa
+Name: LockClock27
+
