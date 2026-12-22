@@ -25,12 +25,21 @@ jobs:
       - name: Verify runner dependencies
         run: |
           set -e
-          for command in git curl unzip xz bzip2 fakeroot dpkg-deb dpkg-scanpackages perl make python3; do
+          for command in git curl unzip xz bzip2 fakeroot dpkg-deb dpkg-scanpackages perl make python3 convert identify; do
             command -v "$command" >/dev/null || {
               echo "ERROR: required runner command not found: $command"
               exit 1
             }
           done
+      - name: Render LockClock27 icons
+        run: |
+          set -e
+          convert -background none -density 192 preferences/Resources/icon.svg -resize 128x128 -colors 128 -type Palette -strip -define png:compression-level=9 preferences/Resources/icon.png
+          cp preferences/Resources/icon.png CydiaIcon.png
+          identify preferences/Resources/icon.png CydiaIcon.png
+          test -s preferences/Resources/icon.png
+          test -s CydiaIcon.png
+
       - name: Install Theos
         run: |
           git clone --recursive --depth=1 \
