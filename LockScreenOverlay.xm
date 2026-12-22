@@ -557,23 +557,6 @@ static void LSQueueBootEnsure(void) {
 %end
 %end
 
-%group LS18PasscodeViewHooks
-%hook SBLockScreenPasscodeView
-- (void)layoutSubviews {
-    %orig;
-    LSSetPasscodeVisible(self.window != nil && !self.hidden);
-}
-- (void)didMoveToWindow {
-    %orig;
-    LSSetPasscodeVisible(self.window != nil && !self.hidden);
-}
-- (void)willMoveToWindow:(UIWindow *)newWindow {
-    %orig;
-    if (newWindow == nil) LSSetPasscodeVisible(NO);
-}
-%end
-%end
-
 %group LS18KeypadPasscodeHooks
 %hook SBUIPasscodeLockViewWithKeypad
 - (void)layoutSubviews {
