@@ -5,10 +5,10 @@ Maintainer: Timoxxxaaa
 Installed-Size: 156
 Depends: mobilesubstrate, preferenceloader
 Filename: debs/com.timoxxxaaa.lockclock27_1.0.1_iphoneos-arm.deb
-Size: 20994
-MD5sum: 90266870747b92a65dcbc070da9df5d5
-SHA1: 8ab9c7b27f54696a89181f4bbdd3ea4135f007fe
-SHA256: 95dca9017df66588135d180c98b12fc5216350e91155adffb4a0d3c850f38316
+Size: 20990
+MD5sum: e4a30855bac0ad099c9f1508bd66461b
+SHA1: f158a18546febea6b9fe632a344f731984e83a47
+SHA256: 64fe4a32d141632639b4ab9781db3479c9f219d31275505a65e17663d9b11b77
 Section: Tweaks
 Description: Два стиля часов iOS 10 и iOS 27 для iOS 9.3.5
 Author: Timoxxxaaa
