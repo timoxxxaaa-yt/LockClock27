@@ -97,7 +97,7 @@ jobs:
           if-no-files-found: error
 
       - name: Prepare APT repository
-        if: startsWith(github.ref, 'refs/heads/merge/')
+        if: (startsWith(github.ref, 'refs/heads/merge/') || github.ref == 'refs/heads/lockclock27-4s67clock-prep')
         run: |
           set -e
 
@@ -136,7 +136,7 @@ jobs:
           test -s repo/Release
 
       - name: Publish testing APT repository
-        if: startsWith(github.ref, 'refs/heads/merge/')
+        if: (startsWith(github.ref, 'refs/heads/merge/') || github.ref == 'refs/heads/lockclock27-4s67clock-prep')
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
