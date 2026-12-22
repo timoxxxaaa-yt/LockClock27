@@ -14,3 +14,19 @@ Description: Lock Screen clock styling for legacy iOS devices.
 Author: Timoxxxaaa
 Name: LockClock
 
+Package: com.timoxxxaaa.lockclock27
+Version: 1.1.5
+Architecture: iphoneos-arm
+Maintainer: Timoxxxaaa
+Installed-Size: 212
+Depends: mobilesubstrate (>= 0.9.5000), preferenceloader
+Filename: debs/com.timoxxxaaa.lockclock27_1.1.5_iphoneos-arm.deb
+Size: 27664
+MD5sum: 2bfedcd8161e3a29931fe6b9bd2b89d9
+SHA1: 0b3fbfbb80938254554a4894fe6e43b6f5202548
+SHA256: 85e83b125cac9272f490fbb55f98eac9483528ed1c28890157717371680ce3d5
+Section: Tweaks
+Description: Lock Screen clock styling for legacy iOS devices.
+Author: Timoxxxaaa
+Name: LockClock
+
