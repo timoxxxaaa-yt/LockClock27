@@ -98,6 +98,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     CGFloat size = [prefs[@"clockSize"] respondsToSelector:@selector(floatValue)] ? [prefs[@"clockSize"] floatValue] : 1.30;
     CGFloat weightValue = [prefs[@"fontWeight"] respondsToSelector:@selector(floatValue)] ? [prefs[@"fontWeight"] floatValue] : 0.55;
     CGFloat alpha = [prefs[@"customAlpha"] respondsToSelector:@selector(floatValue)] ? [prefs[@"customAlpha"] floatValue] : 0.45;
+    CGFloat height = [prefs[@"clockHeight"] respondsToSelector:@selector(floatValue)] ? [prefs[@"clockHeight"] floatValue] : 4.0;
     NSInteger colorIndex = [prefs[@"clockColor"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockColor"] integerValue] : 0;
     BOOL glass = prefs[@"glassEffect"] ? [prefs[@"glassEffect"] boolValue] : YES;
     CGFloat fontWeight = -0.75 + (MIN(1.0, MAX(0.0, weightValue)) * 1.15);
@@ -111,6 +112,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     }
 
     self.previewTimeLabel.font = LC27SystemFont(64.0 * MIN(1.8, MAX(0.8, size)), fontWeight);
+    self.previewTimeLabel.transform = CGAffineTransformMakeScale(1.0, 1.0 + ((MIN(4.0, MAX(1.0, height)) - 1.0) * 0.10));
     self.previewTimeLabel.textColor = [color colorWithAlphaComponent:MIN(1.0, MAX(0.05, alpha))];
     self.previewDateLabel.textColor = [color colorWithAlphaComponent:MIN(1.0, MAX(0.05, alpha + 0.18))];
     self.previewDateLabel.font = LC27SystemFont(16.0, -0.25 + (weightValue * 0.65));
