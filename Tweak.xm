@@ -77,14 +77,6 @@ static void LoadPreferences(void) {
     LS18SetEnabled(kEnabled);
 }
 
-static UIFont *LCSystemFont(CGFloat size, CGFloat weight, NSString *fallbackName) {
-    if ([UIFont respondsToSelector:@selector(systemFontOfSize:weight:)]) {
-        return [UIFont systemFontOfSize:size weight:weight];
-    }
-    UIFont *font = [UIFont fontWithName:fallbackName size:size];
-    return font ?: [UIFont systemFontOfSize:size];
-}
-
 static NSString *LCClockText(UIView *timeView) {
     id value = nil;
     @try { value = [timeView valueForKey:@"string"]; } @catch (NSException *e) {}
@@ -162,16 +154,6 @@ static void LCApplyIOS27AuthorStyle(UIView *container, UIView *timeView, UIView 
     if (!timeView) {
         LS18DateViewDidLayout(self);
         return;
-    }
-
-    UILabel *innerTimeLabel = [timeView isKindOfClass:[UILabel class]] ? (UILabel *)timeView : nil;
-    if (!innerTimeLabel) {
-        for (UIView *sub in timeView.subviews) {
-            if ([sub isKindOfClass:[UILabel class]]) {
-                innerTimeLabel = (UILabel *)sub;
-                break;
-            }
-        }
     }
 
     if (kClockStyle == 4) {
