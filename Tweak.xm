@@ -20,6 +20,7 @@ extern void LS18DateViewDidLayout(UIView *dateView);
 extern void LS18LockScreenDidLayout(UIView *lockView);
 
 static BOOL kEnabled = YES;
+static BOOL kLS18Enabled = YES;
 static NSInteger kClockStyle = 4;
 static CGFloat kClockSize = 1.30;
 static CGFloat kClockHeight = 4.0;
@@ -80,6 +81,7 @@ static void LoadPreferences(void) {
     if (!prefs) prefs = [NSMutableDictionary dictionary];
 
     kEnabled = prefs[@"enabled"] ? [prefs[@"enabled"] boolValue] : YES;
+    kLS18Enabled = prefs[@"lockScreen18Enabled"] ? [prefs[@"lockScreen18Enabled"] boolValue] : YES;
     kClockStyle = prefs[@"clockStyle"] ? [prefs[@"clockStyle"] integerValue] : 4;
     if (kClockStyle != 0 && kClockStyle != 1 && kClockStyle != 3 && kClockStyle != 4) kClockStyle = 4;
     kHideCameraGrabber = prefs[@"hideCamera"] ? [prefs[@"hideCamera"] boolValue] : NO;
@@ -129,7 +131,7 @@ static void LoadPreferences(void) {
     kFontWeight = MIN(1.0, MAX(0.0, kFontWeight));
     kCustomAlpha = MIN(1.0, MAX(0.05, kCustomAlpha));
     kClockColor = MIN(4, MAX(0, kClockColor));
-    LS18SetEnabled(kEnabled);
+    LS18SetEnabled(kLS18Enabled);
 }
 
 static UIFont *LCSystemFont(CGFloat size, CGFloat weight, NSString *fallbackName) {
