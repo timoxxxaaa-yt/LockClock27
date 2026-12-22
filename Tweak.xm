@@ -21,15 +21,14 @@ extern void LS18LockScreenDidLayout(UIView *lockView);
 
 static BOOL kEnabled = YES;
 static NSInteger kClockStyle = 4;
-static CGFloat kScaleX = 1.05;
-static CGFloat kScaleY = 3.10;
+static CGFloat kIOS27ScaleY = 1.25;
 static CGFloat kCustomAlpha = 0.45;
 static CGFloat kClockSize = 84.0;
 static NSInteger kFontWeight = 1;
 static NSInteger kClockColor = 0;
 static BOOL kBlurEnabled = YES;
-static CGFloat kTimeOffsetY = -30.0;
-static CGFloat kDateOffsetY = 87.0;
+static CGFloat kIOS27TimeOffsetY = 0.0;
+static CGFloat kIOS27DateOffsetY = 42.0;
 static BOOL kDateAbove = YES;
 static BOOL kHideCameraGrabber = NO;
 
@@ -38,19 +37,21 @@ static void LoadPreferences(void) {
     if (prefs) {
         kEnabled = prefs[@"enabled"] ? [prefs[@"enabled"] boolValue] : YES;
         kClockStyle = prefs[@"clockStyle"] ? [prefs[@"clockStyle"] integerValue] : 4;
-        kScaleX = prefs[@"scaleX"] ? [prefs[@"scaleX"] floatValue] : 1.05;
-        kScaleY = prefs[@"scaleY"] ? [prefs[@"scaleY"] floatValue] : 3.10;
+        kIOS27ScaleY = prefs[@"ios27ClockScaleY"] ? [prefs[@"ios27ClockScaleY"] floatValue] : 1.25;
         kCustomAlpha = prefs[@"customAlpha"] ? [prefs[@"customAlpha"] floatValue] : 0.45;
         kClockSize = prefs[@"clockSize"] ? [prefs[@"clockSize"] floatValue] : 84.0;
         kFontWeight = prefs[@"fontWeight"] ? [prefs[@"fontWeight"] integerValue] : 1;
         kClockColor = prefs[@"clockColor"] ? [prefs[@"clockColor"] integerValue] : 0;
         kBlurEnabled = prefs[@"blurEnabled"] ? [prefs[@"blurEnabled"] boolValue] : YES;
-        kTimeOffsetY = prefs[@"timeOffsetY"] ? [prefs[@"timeOffsetY"] floatValue] : -30.0;
-        kDateOffsetY = prefs[@"dateOffsetY"] ? [prefs[@"dateOffsetY"] floatValue] : 87.0;
+        kIOS27TimeOffsetY = prefs[@"ios27TimeOffsetY"] ? [prefs[@"ios27TimeOffsetY"] floatValue] : 0.0;
+        kIOS27DateOffsetY = prefs[@"ios27DateOffsetY"] ? [prefs[@"ios27DateOffsetY"] floatValue] : 42.0;
         kDateAbove = prefs[@"dateAbove"] ? [prefs[@"dateAbove"] boolValue] : YES;
         kHideCameraGrabber = prefs[@"hideCamera"] ? [prefs[@"hideCamera"] boolValue] : NO;
     }
     if (kClockStyle != 0 && kClockStyle != 4) kClockStyle = 4;
+    kIOS27ScaleY = MIN(1.8, MAX(1.0, kIOS27ScaleY));
+    kIOS27TimeOffsetY = MIN(120.0, MAX(-120.0, kIOS27TimeOffsetY));
+    kIOS27DateOffsetY = MIN(140.0, MAX(-80.0, kIOS27DateOffsetY));
     kCustomAlpha = MIN(1.0, MAX(0.05, kCustomAlpha));
     kClockSize = MIN(150.0, MAX(48.0, kClockSize));
     kFontWeight = MIN(2, MAX(0, kFontWeight));
@@ -175,18 +176,24 @@ static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
 
     CGFloat originalTimeY = timeView.center.y;
     CGFloat originalDateY = dateView ? dateView.center.y : 0.0;
-    CGFloat activeScaleY = (kClockStyle == 4) ? kScaleY : 1.0;
 
-    // Apply the calibrated LockScreen18 offsets to SpringBoard's native layout.
-    // This keeps the clock anchored to its native geometry instead of pinning it at the top.
-    timeView.transform = (kClockStyle == 1)
-        ? CGAffineTransformIdentity
-        : CGAffineTransformMakeScale(1.0, activeScaleY);
-    timeView.center = CGPointMake(CGRectGetMidX(self.bounds),
-                                  originalTimeY + kTimeOffsetY);
-    if (dateView) {
-        dateView.center = CGPointMake(CGRectGetMidX(self.bounds),
-                                      originalDateY + kDateOffsetY);
+    // Each profile owns its geometry. iOS 10 keeps SpringBoard's native layout;
+    // iOS 27 uses independent LockClock settings, never Hotdog calibration values.
+    if (kClockStyle == 4) {
+        timeView.clipsToBounds = NO;
+        timeView.transform = CGAffineTransformMakeScale(1.0, kIOS27ScaleY);
+        timeView.center = CGPointMake(CGRectGetMidX(self.bounds),
+                                      originalTimeY + kIOS27TimeOffsetY);
+        if (dateView) {
+            dateView.center = CGPointMake(CGRectGetMidX(self.bounds),
+                                          originalDateY + kIOS27DateOffsetY);
+        }
+    } else {
+        timeView.transform = CGAffineTransformIdentity;
+        timeView.center = CGPointMake(CGRectGetMidX(self.bounds), originalTimeY);
+        if (dateView) {
+            dateView.center = CGPointMake(CGRectGetMidX(self.bounds), originalDateY);
+        }
     }
 
     LS18DateViewDidLayout(self);
