@@ -114,8 +114,11 @@ jobs:
           dpkg-scanpackages -m debs /dev/null > Packages
           # Use an absolute Pages URL so legacy Cydia resolves package downloads
           # correctly regardless of whether the source was added with / or /repo/.
-          sed -i 's|^Filename: debs/|Filename: https://timoxxxaaa-yt.github.io/LockClock27/debs/|' Packages
+          # Debian APT Filename is relative to the repository root. Do not
+          # write an absolute URL here: legacy Cydia concatenates it to the
+          # configured source URI and produces a broken download URL.
           gzip -9c Packages > Packages.gz
+          bzip2 -9kc Packages > Packages.bz2
           {
             echo "Origin: Timoxxxaaa"
             echo "Label: LockClock27"
@@ -126,7 +129,7 @@ jobs:
             echo "Description: LockClock27 packages for legacy iOS devices"
             echo "Date: $(date -Ru)"
             echo "MD5Sum:"
-            for file in Packages Packages.gz; do
+            for file in Packages Packages.gz Packages.bz2; do
               printf " %s %s %s\n" "$(md5sum "$file" | cut -d' ' -f1)" "$(stat -c%s "$file")" "$file"
             done
             echo "SHA256:"
@@ -137,10 +140,16 @@ jobs:
 
           # Publish the same APT index under /repo/ as requested.
           mkdir -p repo/debs
-          cp Packages Packages.gz Release repo/
+          cp Packages Packages.gz Packages.bz2 Release repo/
           cp debs/*.deb repo/debs/
+          cat > index.html <<'HTML'
+          <!doctype html><html><head><meta charset="utf-8"><title>LockClock APT Repository</title></head><body><h1>LockClock APT Repository</h1><p>APT repository for legacy iOS devices.</p></body></html>
+          HTML
+          cp index.html repo/
           test -s Packages.gz
+          test -s Packages.bz2
           test -s Release
+          test -s index.html
           test -s repo/Packages.gz
           test -s repo/Release
 
