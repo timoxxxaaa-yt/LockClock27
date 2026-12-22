@@ -114,12 +114,18 @@ static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
             break;
 
         case 4: // iOS 27
-            targetFont = LCSystemFont(84.0, -0.3, @"HelveticaNeue-Medium");
-            targetColor = [UIColor colorWithWhite:1.0 alpha:kCustomAlpha];
-            timeView.layer.compositingFilter = @"plusL";
-            timeView.layer.shadowColor = [UIColor colorWithWhite:1.0 alpha:0.8].CGColor;
-            timeView.layer.shadowOpacity = 0.45;
-            timeView.layer.shadowRadius = 4.0;
+            targetFont = (kFontWeight == 0)
+                ? [UIFont fontWithName:@"HelveticaNeue-UltraLight" size:kClockSize]
+                : ((kFontWeight == 2)
+                    ? [UIFont boldSystemFontOfSize:kClockSize]
+                    : LCSystemFont(kClockSize, -0.3, @"HelveticaNeue-Medium"));
+            targetColor = LCClockColor();
+            if (kBlurEnabled) {
+                timeView.layer.compositingFilter = @"plusL";
+                timeView.layer.shadowColor = [UIColor colorWithWhite:1.0 alpha:0.8].CGColor;
+                timeView.layer.shadowOpacity = 0.45;
+                timeView.layer.shadowRadius = 4.0;
+            }
             break;
     }
 
