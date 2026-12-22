@@ -95,6 +95,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     NSDictionary *prefs = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/Library/Preferences/com.timofey.lockclock27.plist"];
     if (!prefs) prefs = [[NSUserDefaults standardUserDefaults] dictionaryRepresentation];
 
+    NSInteger style = [prefs[@"clockStyle"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockStyle"] integerValue] : 4;
     CGFloat size = [prefs[@"clockSize"] respondsToSelector:@selector(floatValue)] ? [prefs[@"clockSize"] floatValue] : 1.30;
     CGFloat weightValue = [prefs[@"fontWeight"] respondsToSelector:@selector(floatValue)] ? [prefs[@"fontWeight"] floatValue] : 0.55;
     CGFloat alpha = 0.45;
@@ -108,6 +109,45 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     NSInteger colorIndex = [prefs[@"clockColor"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockColor"] integerValue] : 0;
     BOOL glass = prefs[@"glassEffect"] ? [prefs[@"glassEffect"] boolValue] : YES;
     CGFloat fontWeight = -0.75 + (MIN(1.0, MAX(0.0, weightValue)) * 1.15);
+    CGFloat baseFontSize = 84.0;
+    CGFloat previewShadowOpacity = 0.32;
+    CGFloat previewShadowRadius = 4.0;
+    switch (style) {
+        case 0:
+            baseFontSize = 78.0;
+            fontWeight = -0.65;
+            alpha = MAX(0.75, alpha);
+            previewShadowOpacity = 0.12;
+            previewShadowRadius = 2.0;
+            break;
+        case 1:
+            baseFontSize = 95.0;
+            fontWeight = MAX(0.25, fontWeight);
+            previewShadowOpacity = 0.16;
+            previewShadowRadius = 2.5;
+            break;
+        case 3:
+            baseFontSize = 84.0;
+            previewShadowOpacity = 0.18;
+            previewShadowRadius = 2.5;
+            break;
+        case 4:
+        default:
+            baseFontSize = 84.0;
+            previewShadowOpacity = 0.32;
+            previewShadowRadius = 4.0;
+            break;
+    }
+
+    NSDate *now = [NSDate date];
+    NSDateFormatter *dateFormatter = [[NSDateFormatter alloc] init];
+    dateFormatter.dateStyle = NSDateFormatterFullStyle;
+    dateFormatter.timeStyle = NSDateFormatterNoStyle;
+    self.previewDateLabel.text = [dateFormatter stringFromDate:now];
+    NSDateFormatter *timeFormatter = [[NSDateFormatter alloc] init];
+    timeFormatter.dateStyle = NSDateFormatterNoStyle;
+    timeFormatter.timeStyle = NSDateFormatterShortStyle;
+    self.previewTimeLabel.text = [timeFormatter stringFromDate:now];
 
     UIColor *color = [UIColor whiteColor];
     switch (colorIndex) {
@@ -117,15 +157,15 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
         case 4: color = [UIColor colorWithRed:1.0 green:0.68 blue:0.78 alpha:1.0]; break;
     }
 
-    self.previewTimeLabel.font = LC27SystemFont(64.0 * MIN(1.8, MAX(0.8, size)), fontWeight);
+    self.previewTimeLabel.font = LC27SystemFont(baseFontSize * MIN(1.8, MAX(0.8, size)), fontWeight);
     self.previewTimeLabel.transform = CGAffineTransformMakeScale(1.0, 1.0 + ((MIN(4.0, MAX(1.0, height)) - 1.0) * 0.10));
     self.previewTimeLabel.textColor = [color colorWithAlphaComponent:MIN(1.0, MAX(0.05, alpha))];
     self.previewDateLabel.textColor = [color colorWithAlphaComponent:MIN(1.0, MAX(0.05, alpha + 0.18))];
     self.previewDateLabel.font = LC27SystemFont(16.0, -0.25 + (weightValue * 0.65));
-    self.previewTimeLabel.layer.shadowOpacity = glass ? 0.28 : 0.0;
-    self.previewTimeLabel.layer.shadowRadius = glass ? 4.0 : 0.0;
+    self.previewTimeLabel.layer.shadowOpacity = glass ? previewShadowOpacity : 0.0;
+    self.previewTimeLabel.layer.shadowRadius = glass ? previewShadowRadius : 0.0;
     self.previewTimeLabel.layer.shadowColor = color.CGColor;
-    self.previewTimeLabel.layer.compositingFilter = glass ? @"plusL" : nil;
+    self.previewTimeLabel.layer.compositingFilter = (glass && style == 4) ? @"plusL" : nil;
     self.previewDateLabel.frame = CGRectMake(12, 34, CGRectGetWidth(self.clockPreview.bounds) - 24, 24);
 }
 
