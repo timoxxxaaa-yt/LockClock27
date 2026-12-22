@@ -8,6 +8,11 @@ on:
 permissions:
   contents: write
 
+# Serialize builds that publish to the shared gh-pages APT branch.
+concurrency:
+  group: lockclock27-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-22.04
