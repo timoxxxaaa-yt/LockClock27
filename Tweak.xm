@@ -21,13 +21,13 @@ extern void LS18LockScreenDidLayout(UIView *lockView);
 
 static BOOL kEnabled = YES;
 static NSInteger kClockStyle = 4;
-static CGFloat kIOS27ScaleY = 1.25;
-static CGFloat kCustomAlpha = 0.45;
-static CGFloat kClockSize = 84.0;
+static CGFloat kIOS27ScaleY = 1.0;
+static CGFloat kCustomAlpha = 0.84;
+static CGFloat kClockSize = 82.0;
 static NSInteger kFontWeight = 1;
 static NSInteger kClockColor = 0;
 static BOOL kBlurEnabled = YES;
-static CGFloat kIOS27TimeOffsetY = 0.0;
+static CGFloat kIOS27TimeOffsetY = 55.0;
 static CGFloat kIOS27DateOffsetY = 42.0;
 static BOOL kDateAbove = YES;
 static BOOL kHideCameraGrabber = NO;
@@ -60,25 +60,19 @@ static void LoadPreferences(void) {
     if (prefs) {
         kEnabled = prefs[@"enabled"] ? [prefs[@"enabled"] boolValue] : YES;
         kClockStyle = prefs[@"clockStyle"] ? [prefs[@"clockStyle"] integerValue] : 4;
-        kIOS27ScaleY = prefs[@"ios27ClockScaleY"] ? [prefs[@"ios27ClockScaleY"] floatValue] : 1.25;
-        kCustomAlpha = prefs[@"customAlpha"] ? [prefs[@"customAlpha"] floatValue] : 0.45;
-        kClockSize = prefs[@"clockSize"] ? [prefs[@"clockSize"] floatValue] : 84.0;
-        kFontWeight = prefs[@"fontWeight"] ? [prefs[@"fontWeight"] integerValue] : 1;
-        kClockColor = prefs[@"clockColor"] ? [prefs[@"clockColor"] integerValue] : 0;
-        kBlurEnabled = prefs[@"blurEnabled"] ? [prefs[@"blurEnabled"] boolValue] : YES;
-        kIOS27TimeOffsetY = prefs[@"ios27TimeOffsetY"] ? [prefs[@"ios27TimeOffsetY"] floatValue] : 0.0;
-        kIOS27DateOffsetY = prefs[@"ios27DateOffsetY"] ? [prefs[@"ios27DateOffsetY"] floatValue] : 42.0;
-        kDateAbove = prefs[@"dateAbove"] ? [prefs[@"dateAbove"] boolValue] : YES;
+        // Fixed iOS 27 visual preset. Only clock vertical position is configurable.
+        kIOS27TimeOffsetY = prefs[@"ios27TimeOffsetY"] ? [prefs[@"ios27TimeOffsetY"] floatValue] : 55.0;
         kHideCameraGrabber = prefs[@"hideCamera"] ? [prefs[@"hideCamera"] boolValue] : NO;
     }
     if (kClockStyle != 0 && kClockStyle != 4) kClockStyle = 4;
-    kIOS27ScaleY = MIN(1.8, MAX(1.0, kIOS27ScaleY));
-    kIOS27TimeOffsetY = MIN(120.0, MAX(-120.0, kIOS27TimeOffsetY));
-    kIOS27DateOffsetY = MIN(140.0, MAX(-80.0, kIOS27DateOffsetY));
-    kCustomAlpha = MIN(1.0, MAX(0.05, kCustomAlpha));
-    kClockSize = MIN(150.0, MAX(48.0, kClockSize));
-    kFontWeight = MIN(2, MAX(0, kFontWeight));
-    kClockColor = MIN(5, MAX(0, kClockColor));
+    kIOS27TimeOffsetY = MIN(180.0, MAX(-100.0, kIOS27TimeOffsetY));
+    kIOS27ScaleY = 1.0;
+    kCustomAlpha = 0.84;
+    kClockSize = 82.0;
+    kFontWeight = 1;
+    kClockColor = 0;
+    kBlurEnabled = YES;
+    kIOS27DateOffsetY = 42.0;
     LS18SetEnabled(kEnabled);
 }
 
@@ -138,12 +132,9 @@ static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
             break;
 
         case 4: // iOS 27
-            targetFont = (kFontWeight == 0)
-                ? [UIFont fontWithName:@"HelveticaNeue-UltraLight" size:kClockSize]
-                : ((kFontWeight == 2)
-                    ? [UIFont boldSystemFontOfSize:kClockSize]
-                    : LCSystemFont(kClockSize, -0.3, @"HelveticaNeue-Medium"));
-            targetColor = LCClockColor();
+            targetFont = [UIFont fontWithName:@"HelveticaNeue-Medium" size:kClockSize];
+            if (!targetFont) targetFont = [UIFont systemFontOfSize:kClockSize];
+            targetColor = [UIColor colorWithWhite:1.0 alpha:0.84];
             if (kBlurEnabled) {
                 timeView.layer.compositingFilter = @"plusL";
                 timeView.layer.shadowColor = [UIColor colorWithWhite:1.0 alpha:0.8].CGColor;
@@ -204,7 +195,7 @@ static void ApplyClockVisualStyle(UIView *timeView, UILabel *timeLabel) {
     // iOS 27 uses independent LockClock settings, never Hotdog calibration values.
     if (kClockStyle == 4) {
         timeView.clipsToBounds = NO;
-        timeView.transform = CGAffineTransformMakeScale(1.0, kIOS27ScaleY);
+        timeView.transform = CGAffineTransformIdentity
         LCApplyCenter(timeView, CGPointMake(CGRectGetMidX(self.bounds),
                                             nativeTimeCenter.y + kIOS27TimeOffsetY));
         if (dateView) {
