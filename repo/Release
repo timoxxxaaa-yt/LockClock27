@@ -1,0 +1,14 @@
+Origin: Timoxxxaaa
+Label: LockClock27
+Suite: stable
+Codename: ios
+Architectures: iphoneos-arm
+Components: main
+Description: LockClock27 packages for legacy iOS devices
+Date: Tue, 22 Dec 2026 13:19:55 +0000
+MD5Sum:
+ 69c9408fd853e3982aef53973a83b292 542 Packages
+ e00534315c91bbbf7a9561d73d626c01 394 Packages.gz
+SHA256:
+ f7f6ffa42bf50747d59c751d7ca97fb1f1a390c952950b17b6008874eb59d3c4 542 Packages
+ d56b25e3d807a1144dce5361b076854d42c19634f0ae7e715bc3cf1f97c45656 394 Packages.gz
