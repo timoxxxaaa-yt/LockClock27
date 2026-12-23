@@ -27,6 +27,5 @@
 "Lock Screen elements" = "Lock Screen elements";
 "LockScreen18 controls the lower lock-screen interface independently of the clock profiles." = "LockScreen18 controls the lower lock-screen interface independently of the clock profiles.";
 "Enable LockScreen18" = "Enable LockScreen18";
-"iOS 9" = "iOS 9";
-"iOS 15" = "iOS 15";
-"iOS 18" = "iOS 18";
+
+"iOS 10" = "iOS 10";
