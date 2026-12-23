@@ -82,7 +82,7 @@ static void LoadPreferences(void) {
 
     NSDictionary *profiles = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? prefs[@"profiles"] : nil;
     NSInteger schemaVersion = [prefs[@"profileSchemaVersion"] integerValue];
-    if (!profiles || schemaVersion < 2) {
+    if (!profiles || schemaVersion < 3) {
         NSMutableDictionary *migrated = [NSMutableDictionary dictionary];
         NSDictionary *old0 = [profiles[@"0"] isKindOfClass:[NSDictionary class]] ? profiles[@"0"] : nil;
         NSDictionary *old1 = [profiles[@"1"] isKindOfClass:[NSDictionary class]] ? profiles[@"1"] : nil;
@@ -104,7 +104,7 @@ static void LoadPreferences(void) {
         migrated[@"1"] = ios16;
         migrated[@"2"] = ios27;
         prefs[@"profiles"] = migrated;
-        prefs[@"profileSchemaVersion"] = @2;
+        prefs[@"profileSchemaVersion"] = @3;
         if ([prefs[@"clockStyle"] integerValue] > 2) prefs[@"clockStyle"] = @2;
         [prefs writeToFile:path atomically:YES];
         profiles = migrated;
