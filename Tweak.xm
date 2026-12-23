@@ -421,14 +421,15 @@ static void LCScheduleMinuteRefresh(void) {
 
     UILabel *timeLabel = LCFindInnerLabel(timeView);
     UILabel *dateLabel = LCFindInnerLabel(dateView);
-    if (dateView) {
-        if (kEnabled && kClockStyle == 2) {
-            // The compact "Thu 24 Dec" date belongs only to the iOS 27 profile.
+    if (dateView && kEnabled) {
+        if (kClockStyle == 2) {
+            // iOS 27 uses the compact, year-free weekday/date format.
             LCApplyShortDate(dateView, dateLabel);
-        } else {
-            // Keep the native full date presentation for iOS 10 and iOS 16.
+        } else if (kClockStyle == 1) {
+            // iOS 16 uses the full weekday and month, but no year.
             LCApplySystemDate(dateView, dateLabel);
         }
+        // iOS 10 keeps the original system date rendering unchanged.
     }
 
     if (!kEnabled) {

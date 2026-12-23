@@ -304,8 +304,11 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     dateFormatter.timeZone = [NSTimeZone localTimeZone];
     if (style == 2) {
         dateFormatter.dateFormat = @"EEE d MMM";
-    } else {
+    } else if (style == 1) {
         dateFormatter.dateFormat = @"EEEE, d MMMM";
+    } else {
+        dateFormatter.dateStyle = NSDateFormatterFullStyle;
+        dateFormatter.timeStyle = NSDateFormatterNoStyle;
     }
     NSString *previewDate = [dateFormatter stringFromDate:now];
     if (style == 2 && previewDate.length) {
