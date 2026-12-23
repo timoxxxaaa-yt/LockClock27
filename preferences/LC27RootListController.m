@@ -39,7 +39,8 @@ static NSDictionary *LC27DefaultProfileValues(NSInteger style) {
 }
 
 static NSDictionary *LC27ReadPreferences(void) {
-    NSMutableDictionary *prefs = [LC27ReadPreferences() mutableCopy];
+    NSMutableDictionary *prefs = [NSMutableDictionary dictionaryWithContentsOfFile:LC27PreferencesPath];
+    if (!prefs) prefs = [NSMutableDictionary dictionary];
 
     NSDictionary *existing = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? prefs[@"profiles"] : nil;
     NSInteger schemaVersion = [prefs[@"profileSchemaVersion"] integerValue];
@@ -126,8 +127,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     NSString *key = [specifier propertyForKey:@"key"];
     if (!key.length || !value) return;
 
-    NSMutableDictionary *prefs = [NSMutableDictionary dictionaryWithContentsOfFile:LC27PreferencesPath];
-    if (!prefs) prefs = [NSMutableDictionary dictionary];
+    NSMutableDictionary *prefs = [LC27ReadPreferences() mutableCopy];
 
     BOOL profileChanged = [key isEqualToString:@"clockStyle"];
     if ([key isEqualToString:@"enabled"] || [key isEqualToString:@"lockScreen18Enabled"] || profileChanged || [key isEqualToString:@"hideCamera"]) {
