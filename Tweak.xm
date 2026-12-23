@@ -68,7 +68,7 @@ static NSDictionary *LCDefaultProfileValues(NSInteger style) {
         case 2: // iOS 27
         default:
             return @{
-                @"clockSize": @1.0, @"clockHeight": @4.0, @"fontWeight": @0.55,
+                @"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @1.0,
                 @"clockLengthEnabled": @YES, @"glassTransparency": @100.0, @"clockColor": @0, @"glassEffect": @YES,
                 @"timeOffsetY": @0.0, @"dateOffsetY": @0.0
             };
@@ -89,7 +89,7 @@ static void LoadPreferences(void) {
 
     NSDictionary *profiles = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? prefs[@"profiles"] : nil;
     NSInteger schemaVersion = [prefs[@"profileSchemaVersion"] integerValue];
-    if (!profiles || schemaVersion < 4) {
+    if (!profiles || schemaVersion < 5) {
         NSMutableDictionary *migrated = [NSMutableDictionary dictionary];
         NSDictionary *old0 = [profiles[@"0"] isKindOfClass:[NSDictionary class]] ? profiles[@"0"] : nil;
         NSDictionary *old1 = [profiles[@"1"] isKindOfClass:[NSDictionary class]] ? profiles[@"1"] : nil;
@@ -110,13 +110,17 @@ static void LoadPreferences(void) {
         }
         if ([ios16[@"fontWeight"] floatValue] == 0.25) ios16[@"fontWeight"] = @1.0;
         if ([ios27[@"clockSize"] floatValue] == 1.30) ios27[@"clockSize"] = @1.0;
+        if ([ios27[@"clockHeight"] floatValue] > 1.0) ios27[@"clockHeight"] = @1.0;
+        if ([ios27[@"fontWeight"] floatValue] < 0.9) ios27[@"fontWeight"] = @1.0;
+        if ([ios27[@"timeOffsetY"] floatValue] == -30.0) ios27[@"timeOffsetY"] = @0.0;
+        if ([ios27[@"dateOffsetY"] floatValue] == 87.0) ios27[@"dateOffsetY"] = @0.0;
         if (!ios16[@"clockLengthEnabled"]) ios16[@"clockLengthEnabled"] = @NO;
         if (!ios27[@"clockLengthEnabled"]) ios27[@"clockLengthEnabled"] = @YES;
         migrated[@"0"] = ios10;
         migrated[@"1"] = ios16;
         migrated[@"2"] = ios27;
         prefs[@"profiles"] = migrated;
-        prefs[@"profileSchemaVersion"] = @4;
+        prefs[@"profileSchemaVersion"] = @5;
         if ([prefs[@"clockStyle"] integerValue] > 2) prefs[@"clockStyle"] = @2;
         [prefs writeToFile:path atomically:YES];
         profiles = migrated;

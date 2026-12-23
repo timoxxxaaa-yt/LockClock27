@@ -32,7 +32,7 @@ static NSDictionary *LC27DefaultProfileValues(NSInteger style) {
                      @"timeOffsetY": @0.0, @"dateOffsetY": @0.0};
         case 2: // iOS 27
         default:
-            return @{@"clockSize": @1.0, @"clockHeight": @4.0, @"fontWeight": @0.55,
+            return @{@"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @1.0,
                      @"clockLengthEnabled": @YES, @"glassTransparency": @100.0, @"clockColor": @0, @"glassEffect": @YES,
                      @"timeOffsetY": @0.0, @"dateOffsetY": @0.0};
     }
@@ -44,7 +44,7 @@ static NSDictionary *LC27ReadPreferences(void) {
 
     NSDictionary *existing = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? prefs[@"profiles"] : nil;
     NSInteger schemaVersion = [prefs[@"profileSchemaVersion"] integerValue];
-    if (!existing || schemaVersion < 4) {
+    if (!existing || schemaVersion < 5) {
         NSMutableDictionary *profiles = [NSMutableDictionary dictionary];
         profiles[@"0"] = [LC27DefaultProfileValues(0) mutableCopy];
         profiles[@"1"] = [LC27DefaultProfileValues(1) mutableCopy];
@@ -68,10 +68,14 @@ static NSDictionary *LC27ReadPreferences(void) {
 
         if ([profiles[@"1"][@"fontWeight"] floatValue] == 0.25) profiles[@"1"][@"fontWeight"] = @1.0;
         if ([profiles[@"2"][@"clockSize"] floatValue] == 1.30) profiles[@"2"][@"clockSize"] = @1.0;
+        if ([profiles[@"2"][@"clockHeight"] floatValue] > 1.0) profiles[@"2"][@"clockHeight"] = @1.0;
+        if ([profiles[@"2"][@"fontWeight"] floatValue] < 0.9) profiles[@"2"][@"fontWeight"] = @1.0;
+        if ([profiles[@"2"][@"timeOffsetY"] floatValue] == -30.0) profiles[@"2"][@"timeOffsetY"] = @0.0;
+        if ([profiles[@"2"][@"dateOffsetY"] floatValue] == 87.0) profiles[@"2"][@"dateOffsetY"] = @0.0;
         if (!profiles[@"1"][@"clockLengthEnabled"]) profiles[@"1"][@"clockLengthEnabled"] = @NO;
         if (!profiles[@"2"][@"clockLengthEnabled"]) profiles[@"2"][@"clockLengthEnabled"] = @YES;
         prefs[@"profiles"] = profiles;
-        prefs[@"profileSchemaVersion"] = @4;
+        prefs[@"profileSchemaVersion"] = @5;
         NSInteger oldStyle = [prefs[@"clockStyle"] integerValue];
         if (oldStyle < 0 || oldStyle > 2) prefs[@"clockStyle"] = @2;
         [prefs writeToFile:LC27PreferencesPath atomically:YES];

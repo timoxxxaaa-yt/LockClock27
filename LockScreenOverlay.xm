@@ -557,12 +557,12 @@ static void LSQueueBootEnsure(void) {
 - (void)viewWillDisappear:(BOOL)animated {
     %orig;
     gLockVC = (SBLockScreenViewController *)self;
-    LSHideLockScreenSystemUI(YES);
+    if (!gPasscodeVisible) LSHideLockScreenSystemUI(YES);
     LSSetOverlaysHidden(YES);
 }
 - (void)viewDidDisappear:(BOOL)animated {
     %orig;
-    LSHideLockScreenSystemUI(YES);
+    if (!gPasscodeVisible) LSHideLockScreenSystemUI(YES);
     LSSetOverlaysHidden(YES);
 }
 - (void)viewWillAppear:(BOOL)animated {
