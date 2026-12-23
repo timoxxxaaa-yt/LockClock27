@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
+#import <math.h>
 
 @interface SBUILegibilityLabel : UIView
 @property (nonatomic, copy) NSString *string;
@@ -367,7 +368,32 @@ static void LCRestoreOriginalViewState(UIView *view) {
 }
 
 
+static void LCRefreshClockNow(void) {
+    SBFLockScreenDateView *view = activeDateView;
+    if (!view) return;
+    if ([view respondsToSelector:@selector(updateFormat)]) {
+        [view updateFormat];
+    }
+    [view setNeedsLayout];
+    [view layoutIfNeeded];
+}
+
+static void LCScheduleMinuteRefresh(void) {
+    NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
+    NSTimeInterval delay = 60.0 - fmod(now, 60.0) + 0.20;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        LCRefreshClockNow();
+        LCScheduleMinuteRefresh();
+    });
+}
+
 %hook SBFLockScreenDateView
+
+- (void)updateFormat {
+    %orig;
+    [self setNeedsLayout];
+}
 
 - (void)layoutSubviews {
     %orig;
@@ -467,6 +493,21 @@ static void PreferencesChangedCallback(CFNotificationCenterRef center, void *obs
 
 %ctor {
     LoadPreferences();
+    dispatch_async(dispatch_get_main_queue(), ^{
+        LCScheduleMinuteRefresh();
+    });
+    [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationSignificantTimeChangeNotification
+                                                      object:nil
+                                                       queue:[NSOperationQueue mainQueue]
+                                                  usingBlock:^(NSNotification *note) {
+        LCRefreshClockNow();
+    }];
+    [[NSNotificationCenter defaultCenter] addObserverForName:NSSystemTimeZoneDidChangeNotification
+                                                      object:nil
+                                                       queue:[NSOperationQueue mainQueue]
+                                                  usingBlock:^(NSNotification *note) {
+        LCRefreshClockNow();
+    }];
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
                                     NULL,
                                     PreferencesChangedCallback,
