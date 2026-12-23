@@ -97,7 +97,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     if ([key isEqualToString:@"enabled"] || [key isEqualToString:@"lockScreen18Enabled"] || profileChanged || [key isEqualToString:@"hideCamera"]) {
         prefs[key] = value;
     } else {
-        NSInteger style = [prefs[@"clockStyle"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockStyle"] integerValue] : 4;
+        NSInteger style = [prefs[@"clockStyle"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockStyle"] integerValue] : 2;
         NSArray *styles = @[@0, @1, @2];
         NSMutableDictionary *profiles = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? [prefs[@"profiles"] mutableCopy] : [NSMutableDictionary dictionary];
 
@@ -192,7 +192,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
 - (void)updatePreview {
     if (!self.clockPreview) return;
     NSDictionary *prefs = LC27ReadPreferences();
-    NSInteger style = [prefs[@"clockStyle"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockStyle"] integerValue] : 4;
+    NSInteger style = [prefs[@"clockStyle"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockStyle"] integerValue] : 2;
     NSString *profileKey = [NSString stringWithFormat:@"%ld", (long)style];
     NSDictionary *profiles = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? prefs[@"profiles"] : nil;
     NSDictionary *profile = [profiles[profileKey] isKindOfClass:[NSDictionary class]] ? profiles[profileKey] : LC27DefaultProfileValues(style);
