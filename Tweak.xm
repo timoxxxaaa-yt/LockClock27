@@ -8,6 +8,12 @@
 @property (nonatomic, strong) UIColor *textColor;
 @end
 
+@interface _UILegibilityLabel : UIView
+@property (nonatomic, copy) NSString *string;
+@property (nonatomic, strong) UIFont *font;
+@property (nonatomic, strong) UIColor *textColor;
+@end
+
 @interface SBFLockScreenDateView : UIView
 - (void)updateFormat;
 @end
@@ -154,7 +160,7 @@ static void LCApplyColorToView(UIView *view, UIColor *color, CGFloat alpha) {
     if ([view isKindOfClass:[UILabel class]]) {
         ((UILabel *)view).textColor = [color colorWithAlphaComponent:alpha];
     } else if ([view respondsToSelector:@selector(setTextColor:)]) {
-        [(SBUILegibilityLabel *)view setTextColor:[color colorWithAlphaComponent:alpha]];
+        [(id)view setTextColor:[color colorWithAlphaComponent:alpha]];
     }
 }
 
@@ -203,7 +209,7 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
     if (timeLabel) {
         if (targetFont) timeLabel.font = targetFont;
     } else if ([timeView respondsToSelector:@selector(setFont:)]) {
-        if (targetFont) [(SBUILegibilityLabel *)timeView setFont:targetFont];
+        if (targetFont) [(id)timeView setFont:targetFont];
     }
     LCApplyColorToView(timeLabel ?: timeView, baseColor, alpha);
 
@@ -217,11 +223,33 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
         if (dateLabel) {
             dateLabel.font = styledDateFont;
         } else if ([dateView respondsToSelector:@selector(setFont:)]) {
-            [(SBUILegibilityLabel *)dateView setFont:styledDateFont];
+            [(id)dateView setFont:styledDateFont];
         }
         LCApplyColorToView(dateLabel ?: dateView, baseColor, MIN(1.0, alpha + 0.18));
         dateView.alpha = 1.0;
     }
+}
+
+static Ivar LCFindInstanceVariable(Class cls, const char *name) {
+    for (Class current = cls; current && current != [NSObject class]; current = class_getSuperclass(current)) {
+        Ivar ivar = class_getInstanceVariable(current, name);
+        if (ivar) return ivar;
+    }
+    return NULL;
+}
+
+static UIView *LCViewForIvarNames(id object, NSArray *names) {
+    if (!object) return nil;
+    UIView *firstCandidate = nil;
+    for (NSString *name in names) {
+        Ivar ivar = LCFindInstanceVariable([object class], [name UTF8String]);
+        id value = ivar ? object_getIvar(object, ivar) : nil;
+        if (![value isKindOfClass:[UIView class]]) continue;
+        UIView *candidate = (UIView *)value;
+        if (!firstCandidate) firstCandidate = candidate;
+        if (!candidate.hidden && candidate.alpha > 0.01 && candidate.window) return candidate;
+    }
+    return firstCandidate;
 }
 
 static UILabel *LCFindInnerLabel(UIView *view) {
@@ -288,10 +316,10 @@ static void LCRestoreOriginalViewState(UIView *view) {
     activeDateView = self;
     LoadPreferences();
 
-    Ivar timeIvar = class_getInstanceVariable([self class], "_timeLabel");
-    Ivar dateIvar = class_getInstanceVariable([self class], "_dateLabel");
-    UIView *timeView = timeIvar ? object_getIvar(self, timeIvar) : nil;
-    UIView *dateView = dateIvar ? object_getIvar(self, dateIvar) : nil;
+    // iOS 9 renders the lock-screen clock with _UILegibilityLabel instances.
+    // Prefer those live labels, then fall back to the ordinary UILabel ivars.
+    UIView *timeView = LCViewForIvarNames(self, @[@"_legibilityTimeLabel", @"_timeLabel"]);
+    UIView *dateView = LCViewForIvarNames(self, @[@"_legibilityDateLabel", @"_dateLabel"]);
 
     UILabel *timeLabel = LCFindInnerLabel(timeView);
     UILabel *dateLabel = LCFindInnerLabel(dateView);
