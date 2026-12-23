@@ -27,13 +27,13 @@ static NSDictionary *LC27DefaultProfileValues(NSInteger style) {
                      @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
                      @"timeOffsetY": @0.0, @"dateOffsetY": @0.0};
         case 1: // iOS 16
-            return @{@"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @0.25,
-                     @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
+            return @{@"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @1.0,
+                     @"clockLengthEnabled": @NO, @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
                      @"timeOffsetY": @0.0, @"dateOffsetY": @0.0};
         case 2: // iOS 27
         default:
-            return @{@"clockSize": @1.30, @"clockHeight": @4.0, @"fontWeight": @0.55,
-                     @"glassTransparency": @100.0, @"clockColor": @0, @"glassEffect": @YES,
+            return @{@"clockSize": @1.0, @"clockHeight": @4.0, @"fontWeight": @0.55,
+                     @"clockLengthEnabled": @YES, @"glassTransparency": @100.0, @"clockColor": @0, @"glassEffect": @YES,
                      @"timeOffsetY": @0.0, @"dateOffsetY": @0.0};
     }
 }
@@ -44,7 +44,7 @@ static NSDictionary *LC27ReadPreferences(void) {
 
     NSDictionary *existing = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? prefs[@"profiles"] : nil;
     NSInteger schemaVersion = [prefs[@"profileSchemaVersion"] integerValue];
-    if (!existing || schemaVersion < 3) {
+    if (!existing || schemaVersion < 4) {
         NSMutableDictionary *profiles = [NSMutableDictionary dictionary];
         profiles[@"0"] = [LC27DefaultProfileValues(0) mutableCopy];
         profiles[@"1"] = [LC27DefaultProfileValues(1) mutableCopy];
@@ -65,8 +65,12 @@ static NSDictionary *LC27ReadPreferences(void) {
             profiles[@"1"] = legacy;
         }
 
+        if ([profiles[@"1"][@"fontWeight"] floatValue] == 0.25) profiles[@"1"][@"fontWeight"] = @1.0;
+        if ([profiles[@"2"][@"clockSize"] floatValue] == 1.30) profiles[@"2"][@"clockSize"] = @1.0;
+        if (!profiles[@"1"][@"clockLengthEnabled"]) profiles[@"1"][@"clockLengthEnabled"] = @NO;
+        if (!profiles[@"2"][@"clockLengthEnabled"]) profiles[@"2"][@"clockLengthEnabled"] = @YES;
         prefs[@"profiles"] = profiles;
-        prefs[@"profileSchemaVersion"] = @3;
+        prefs[@"profileSchemaVersion"] = @4;
         NSInteger oldStyle = [prefs[@"clockStyle"] integerValue];
         if (oldStyle < 0 || oldStyle > 2) prefs[@"clockStyle"] = @2;
         [prefs writeToFile:LC27PreferencesPath atomically:YES];
@@ -193,7 +197,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     [header addSubview:caption];
 
     self.previewDateLabel = [[UILabel alloc] initWithFrame:CGRectMake(12, 38, width - 24, 24)];
-    self.previewDateLabel.text = @"Wednesday, December 23";
+    self.previewDateLabel.text = @"";
     self.previewDateLabel.textAlignment = NSTextAlignmentCenter;
     self.previewDateLabel.adjustsFontSizeToFitWidth = YES;
     self.previewDateLabel.minimumScaleFactor = 0.72;
@@ -230,12 +234,13 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
         alpha = [profile[@"customAlpha"] floatValue];
     }
     CGFloat height = [profile[@"clockHeight"] respondsToSelector:@selector(floatValue)] ? [profile[@"clockHeight"] floatValue] : 1.0;
+    BOOL lengthEnabled = profile[@"clockLengthEnabled"] ? [profile[@"clockLengthEnabled"] boolValue] : (style == 2);
     CGFloat timeOffset = [profile[@"timeOffsetY"] respondsToSelector:@selector(floatValue)] ? [profile[@"timeOffsetY"] floatValue] : 0.0;
     CGFloat dateOffset = [profile[@"dateOffsetY"] respondsToSelector:@selector(floatValue)] ? [profile[@"dateOffsetY"] floatValue] : 0.0;
     NSInteger colorIndex = [profile[@"clockColor"] respondsToSelector:@selector(integerValue)] ? [profile[@"clockColor"] integerValue] : 0;
     BOOL glass = profile[@"glassEffect"] ? [profile[@"glassEffect"] boolValue] : YES;
     CGFloat fontWeight = -0.75 + (MIN(1.0, MAX(0.0, weightValue)) * 1.15);
-    CGFloat baseFontSize = 84.0;
+    CGFloat baseFontSize = 95.0;
     CGFloat previewShadowOpacity = 0.32;
     CGFloat previewShadowRadius = 4.0;
     switch (style) {
@@ -247,14 +252,14 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
             previewShadowRadius = 2.0;
             break;
         case 1: // iOS 16
-            baseFontSize = 84.0;
+            baseFontSize = 95.0;
             fontWeight = MAX(0.0, fontWeight);
             previewShadowOpacity = 0.16;
             previewShadowRadius = 2.5;
             break;
         case 2: // iOS 27
         default:
-            baseFontSize = 84.0;
+            baseFontSize = 95.0;
             previewShadowOpacity = 0.32;
             previewShadowRadius = 4.0;
             break;
@@ -262,9 +267,12 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
 
     NSDate *now = [NSDate date];
     NSDateFormatter *dateFormatter = [[NSDateFormatter alloc] init];
-    dateFormatter.dateStyle = NSDateFormatterFullStyle;
-    dateFormatter.timeStyle = NSDateFormatterNoStyle;
-    self.previewDateLabel.text = [dateFormatter stringFromDate:now];
+    dateFormatter.locale = [NSLocale currentLocale];
+    [dateFormatter setLocalizedDateFormatFromTemplate:@"EEE d MMM"];
+    dateFormatter.timeZone = [NSTimeZone localTimeZone];
+    NSString *shortDate = [dateFormatter stringFromDate:now];
+    if (shortDate.length) shortDate = [[[shortDate substringToIndex:1] uppercaseString] stringByAppendingString:[shortDate substringFromIndex:1]];
+    self.previewDateLabel.text = shortDate;
     NSDateFormatter *timeFormatter = [[NSDateFormatter alloc] init];
     timeFormatter.dateStyle = NSDateFormatterNoStyle;
     timeFormatter.timeStyle = NSDateFormatterShortStyle;
@@ -279,7 +287,9 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     }
 
     self.previewTimeLabel.font = LC27SystemFont(baseFontSize * MIN(1.8, MAX(0.8, size)), fontWeight);
-    self.previewTimeLabel.transform = CGAffineTransformMakeScale(1.0, 1.0 + ((MIN(4.0, MAX(1.0, height)) - 1.0) * 0.10));
+    CGFloat previewVerticalScale = (style == 2 && lengthEnabled)
+        ? 1.0 + ((MIN(4.0, MAX(1.0, height)) - 1.0) * 0.10) : 1.0;
+    self.previewTimeLabel.transform = CGAffineTransformMakeScale(1.0, previewVerticalScale);
     CGRect previewTimeFrame = self.previewTimeLabel.frame;
     previewTimeFrame.origin.y = 58.0 + (timeOffset * 0.12);
     self.previewTimeLabel.frame = previewTimeFrame;
@@ -289,11 +299,13 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     self.previewTimeLabel.textColor = [color colorWithAlphaComponent:MIN(1.0, MAX(0.05, alpha))];
     self.previewDateLabel.textColor = [color colorWithAlphaComponent:MIN(1.0, MAX(0.05, alpha + 0.18))];
     self.previewDateLabel.font = LC27SystemFont(16.0, -0.25 + (weightValue * 0.65));
-    self.previewTimeLabel.layer.shadowOpacity = glass ? previewShadowOpacity : 0.0;
-    self.previewTimeLabel.layer.shadowRadius = glass ? previewShadowRadius : 0.0;
-    self.previewTimeLabel.layer.shadowColor = color.CGColor;
-    self.previewTimeLabel.layer.compositingFilter = (glass && style == 2) ? @"plusL" : nil;
-    self.previewDateLabel.frame = CGRectMake(12, 34, CGRectGetWidth(self.clockPreview.bounds) - 24, 24);
+    self.previewTimeLabel.layer.shadowOpacity = (glass && style == 2) ? previewShadowOpacity : 0.0;
+    self.previewTimeLabel.layer.shadowRadius = (glass && style == 2) ? previewShadowRadius : 0.0;
+    self.previewTimeLabel.layer.shadowColor = [color colorWithAlphaComponent:0.42].CGColor;
+    self.previewTimeLabel.shadowColor = (glass && style == 2) ? [[UIColor whiteColor] colorWithAlphaComponent:0.62] : nil;
+    self.previewTimeLabel.shadowOffset = (glass && style == 2) ? CGSizeMake(0.0, -1.0) : CGSizeZero;
+    self.previewTimeLabel.layer.compositingFilter = nil;
+    self.previewDateLabel.frame = CGRectMake(12, 34.0 + (dateOffset * 0.12), CGRectGetWidth(self.clockPreview.bounds) - 24, 24);
 }
 
 - (void)viewWillAppear:(BOOL)animated {

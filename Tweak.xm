@@ -30,7 +30,8 @@ static BOOL kLS18Enabled = YES;
 static NSInteger kClockStyle = 4;
 static CGFloat kClockSize = 1.30;
 static CGFloat kClockHeight = 4.0;
-static CGFloat kFontWeight = 0.55;
+static BOOL kClockLengthEnabled = YES;
+static CGFloat kFontWeight = 1.0;
 static CGFloat kCustomAlpha = 0.45;
 static NSInteger kClockColor = 0;
 static BOOL kGlassEffect = YES;
@@ -60,15 +61,15 @@ static NSDictionary *LCDefaultProfileValues(NSInteger style) {
             };
         case 1: // iOS 16
             return @{
-                @"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @0.25,
-                @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
+                @"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @1.0,
+                @"clockLengthEnabled": @YES, @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
                 @"timeOffsetY": @0.0, @"dateOffsetY": @0.0
             };
         case 2: // iOS 27
         default:
             return @{
-                @"clockSize": @1.30, @"clockHeight": @4.0, @"fontWeight": @0.55,
-                @"glassTransparency": @100.0, @"clockColor": @0, @"glassEffect": @YES,
+                @"clockSize": @1.0, @"clockHeight": @4.0, @"fontWeight": @0.55,
+                @"clockLengthEnabled": @YES, @"glassTransparency": @100.0, @"clockColor": @0, @"glassEffect": @YES,
                 @"timeOffsetY": @0.0, @"dateOffsetY": @0.0
             };
     }
@@ -88,7 +89,7 @@ static void LoadPreferences(void) {
 
     NSDictionary *profiles = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? prefs[@"profiles"] : nil;
     NSInteger schemaVersion = [prefs[@"profileSchemaVersion"] integerValue];
-    if (!profiles || schemaVersion < 3) {
+    if (!profiles || schemaVersion < 4) {
         NSMutableDictionary *migrated = [NSMutableDictionary dictionary];
         NSDictionary *old0 = [profiles[@"0"] isKindOfClass:[NSDictionary class]] ? profiles[@"0"] : nil;
         NSDictionary *old1 = [profiles[@"1"] isKindOfClass:[NSDictionary class]] ? profiles[@"1"] : nil;
@@ -106,11 +107,15 @@ static void LoadPreferences(void) {
                 if (prefs[key]) ios16[key] = prefs[key];
             }
         }
+        if ([ios16[@"fontWeight"] floatValue] == 0.25) ios16[@"fontWeight"] = @1.0;
+        if ([ios27[@"clockSize"] floatValue] == 1.30) ios27[@"clockSize"] = @1.0;
+        if (!ios16[@"clockLengthEnabled"]) ios16[@"clockLengthEnabled"] = @NO;
+        if (!ios27[@"clockLengthEnabled"]) ios27[@"clockLengthEnabled"] = @YES;
         migrated[@"0"] = ios10;
         migrated[@"1"] = ios16;
         migrated[@"2"] = ios27;
         prefs[@"profiles"] = migrated;
-        prefs[@"profileSchemaVersion"] = @3;
+        prefs[@"profileSchemaVersion"] = @4;
         if ([prefs[@"clockStyle"] integerValue] > 2) prefs[@"clockStyle"] = @2;
         [prefs writeToFile:path atomically:YES];
         profiles = migrated;
@@ -121,7 +126,8 @@ static void LoadPreferences(void) {
 
     kClockSize = profile[@"clockSize"] ? [profile[@"clockSize"] floatValue] : 1.0;
     kClockHeight = profile[@"clockHeight"] ? [profile[@"clockHeight"] floatValue] : 1.0;
-    kFontWeight = profile[@"fontWeight"] ? [profile[@"fontWeight"] floatValue] : 0.55;
+    kClockLengthEnabled = profile[@"clockLengthEnabled"] ? [profile[@"clockLengthEnabled"] boolValue] : (kClockStyle == 2);
+    kFontWeight = profile[@"fontWeight"] ? [profile[@"fontWeight"] floatValue] : (kClockStyle == 1 ? 1.0 : 0.55);
     if (profile[@"glassTransparency"]) {
         CGFloat transparency = MIN(100.0, MAX(0.0, [profile[@"glassTransparency"] floatValue]));
         kCustomAlpha = 1.0 - (transparency / 100.0 * 0.65);
@@ -182,13 +188,13 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
             glassShadowRadius = 2.0;
             break;
         case 1: // iOS 16
-            targetFont = LCClockFont(84.0, @"HelveticaNeue-Medium");
+            targetFont = LCClockFont(95.0, @"HelveticaNeue-Bold");
             glassShadowOpacity = 0.16;
             glassShadowRadius = 2.5;
             break;
         case 2: // iOS 27
         default:
-            targetFont = LCClockFont(84.0, @"HelveticaNeue-Medium");
+            targetFont = LCClockFont(95.0, @"HelveticaNeue-Medium");
             glassShadowOpacity = 0.32;
             glassShadowRadius = 4.0;
             break;
@@ -199,15 +205,27 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
     timeView.layer.shadowRadius = 0.0;
     timeView.layer.shadowOffset = CGSizeZero;
 
-    if (kGlassEffect) {
-        if (kClockStyle == 2) timeView.layer.compositingFilter = @"plusL";
+    if (kGlassEffect && kClockStyle == 2) {
+        // A restrained outer refraction glow plus a raised white specular edge.
         timeView.layer.shadowColor = baseColor.CGColor;
         timeView.layer.shadowOpacity = glassShadowOpacity;
         timeView.layer.shadowRadius = glassShadowRadius;
+        if (timeLabel) {
+            timeLabel.shadowColor = [[UIColor whiteColor] colorWithAlphaComponent:0.62];
+            timeLabel.shadowOffset = CGSizeMake(0.0, -1.0);
+            timeLabel.layer.shadowColor = [baseColor colorWithAlphaComponent:0.42].CGColor;
+            timeLabel.layer.shadowOpacity = 0.72;
+            timeLabel.layer.shadowRadius = 3.0;
+        }
     }
 
     if (timeLabel) {
         if (targetFont) timeLabel.font = targetFont;
+        if (!(kGlassEffect && kClockStyle == 2)) {
+            timeLabel.shadowColor = nil;
+            timeLabel.shadowOffset = CGSizeZero;
+            timeLabel.layer.shadowOpacity = 0.0;
+        }
     } else if ([timeView respondsToSelector:@selector(setFont:)]) {
         if (targetFont) [(id)timeView setFont:targetFont];
     }
@@ -227,6 +245,30 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
         }
         LCApplyColorToView(dateLabel ?: dateView, baseColor, MIN(1.0, alpha + 0.18));
         dateView.alpha = 1.0;
+    }
+}
+
+static NSString *LCShortLocalizedDate(void) {
+    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+    formatter.locale = [NSLocale currentLocale];
+    formatter.timeZone = [NSTimeZone localTimeZone];
+    [formatter setLocalizedDateFormatFromTemplate:@"EEE d MMM"];
+    NSString *value = [formatter stringFromDate:[NSDate date]];
+    if (value.length) {
+        NSString *first = [[value substringToIndex:1] uppercaseString];
+        value = [first stringByAppendingString:[value substringFromIndex:1]];
+    }
+    return value ?: @"";
+}
+
+static void LCApplyShortDate(UIView *dateView, UILabel *dateLabel) {
+    NSString *shortDate = LCShortLocalizedDate();
+    if (dateLabel) {
+        dateLabel.text = shortDate;
+        return;
+    }
+    if ([dateView respondsToSelector:@selector(setString:)]) {
+        [(id)dateView setString:shortDate];
     }
 }
 
@@ -323,6 +365,7 @@ static void LCRestoreOriginalViewState(UIView *view) {
 
     UILabel *timeLabel = LCFindInnerLabel(timeView);
     UILabel *dateLabel = LCFindInnerLabel(dateView);
+    if (kEnabled && dateView) LCApplyShortDate(dateView, dateLabel);
 
     if (!kEnabled) {
         LCRestoreOriginalViewState(timeView);
@@ -348,7 +391,8 @@ static void LCRestoreOriginalViewState(UIView *view) {
 
     // Size is applied through the font; height is a restrained geometric adjustment.
     // Avoid the previous 3x vertical stretch that distorted the native numerals.
-    CGFloat verticalScale = 1.0 + ((kClockHeight - 1.0) * 0.10);
+    CGFloat verticalScale = (kClockStyle == 2 && kClockLengthEnabled)
+        ? 1.0 + ((kClockHeight - 1.0) * 0.10) : 1.0;
     timeView.transform = CGAffineTransformMakeScale(1.0, verticalScale);
     timeView.center = CGPointMake(CGRectGetMidX(self.bounds), originalTimeY + kTimeOffsetY);
     if (dateView) {
