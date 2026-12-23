@@ -43,7 +43,7 @@ static NSDictionary *LC27ReadPreferences(void) {
 
     NSDictionary *existing = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? prefs[@"profiles"] : nil;
     NSInteger schemaVersion = [prefs[@"profileSchemaVersion"] integerValue];
-    if (!existing || schemaVersion < 2) {
+    if (!existing || schemaVersion < 3) {
         NSMutableDictionary *profiles = [NSMutableDictionary dictionary];
         profiles[@"0"] = [LC27DefaultProfileValues(0) mutableCopy];
         profiles[@"1"] = [LC27DefaultProfileValues(1) mutableCopy];
@@ -65,7 +65,7 @@ static NSDictionary *LC27ReadPreferences(void) {
         }
 
         prefs[@"profiles"] = profiles;
-        prefs[@"profileSchemaVersion"] = @2;
+        prefs[@"profileSchemaVersion"] = @3;
         NSInteger oldStyle = [prefs[@"clockStyle"] integerValue];
         if (oldStyle < 0 || oldStyle > 2) prefs[@"clockStyle"] = @2;
         [prefs writeToFile:LC27PreferencesPath atomically:YES];
