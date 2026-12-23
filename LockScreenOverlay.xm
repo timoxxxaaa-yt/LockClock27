@@ -311,6 +311,26 @@ static void LSRepositionBattery(UIView *root, UIView *dateView) {
         if (win && win != lockRoot) battery = LSFindBatteryLabel(win, dateRef);
     }
     if (battery) {
+        NSString *batteryText = LSLabelText(battery);
+        NSRange percentMark = [batteryText rangeOfString:@"%" options:NSBackwardsSearch];
+        if (percentMark.location != NSNotFound) {
+            NSUInteger start = percentMark.location;
+            while (start > 0) {
+                unichar ch = [batteryText characterAtIndex:start - 1];
+                if ([[NSCharacterSet decimalDigitCharacterSet] characterIsMember:ch]) start--;
+                else break;
+            }
+            if (start < percentMark.location) {
+                NSString *number = [batteryText substringWithRange:NSMakeRange(start, percentMark.location - start)];
+                NSString *language = [[[NSLocale preferredLanguages] firstObject] lowercaseString];
+                NSString *prefix = [language hasPrefix:@"ru"] ? @"Заряд: " : @"Charge: ";
+                NSString *normalized = [NSString stringWithFormat:@"%@%@%%", prefix, number];
+                if (![batteryText isEqualToString:normalized]) {
+                    battery.text = normalized;
+                    battery.accessibilityLabel = normalized;
+                }
+            }
+        }
         LSAlignCenterY(battery, dateRef);
         battery.hidden = gPasscodeVisible || gCameraVisible || gUnlocking;
     }

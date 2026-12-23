@@ -261,6 +261,17 @@ static NSString *LCShortLocalizedDate(void) {
     return value ?: @"";
 }
 
+static void LCApplySystemDate(UIView *dateView, UILabel *dateLabel) {
+    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+    formatter.locale = [NSLocale currentLocale];
+    formatter.timeZone = [NSTimeZone localTimeZone];
+    formatter.dateStyle = NSDateFormatterFullStyle;
+    formatter.timeStyle = NSDateFormatterNoStyle;
+    NSString *value = [formatter stringFromDate:[NSDate date]];
+    if (dateLabel) dateLabel.text = value;
+    else if ([dateView respondsToSelector:@selector(setString:)]) [(id)dateView setString:value];
+}
+
 static void LCApplyShortDate(UIView *dateView, UILabel *dateLabel) {
     NSString *shortDate = LCShortLocalizedDate();
     if (dateLabel) {
@@ -365,7 +376,10 @@ static void LCRestoreOriginalViewState(UIView *view) {
 
     UILabel *timeLabel = LCFindInnerLabel(timeView);
     UILabel *dateLabel = LCFindInnerLabel(dateView);
-    if (kEnabled && dateView) LCApplyShortDate(dateView, dateLabel);
+    if (dateView) {
+        if (kEnabled) LCApplyShortDate(dateView, dateLabel);
+        else LCApplySystemDate(dateView, dateLabel);
+    }
 
     if (!kEnabled) {
         LCRestoreOriginalViewState(timeView);
