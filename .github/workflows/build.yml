@@ -121,10 +121,10 @@ jobs:
           {
             echo "Origin: Timoxxxaaa"
             echo "Label: LockClock27"
-            echo "Suite: stable"
-            echo "Codename: ios"
+            # This is a FLAT Cydia repository (source URL ends at the repo root).
+            # Do not advertise Suite/Components: APT would then request
+            # dists/stable/main/... paths that do not exist in this layout.
             echo "Architectures: iphoneos-arm"
-            echo "Components: main"
             echo "Description: LockClock27 packages for legacy iOS devices"
             echo "Date: $(date -Ru)"
             echo "MD5Sum:"
