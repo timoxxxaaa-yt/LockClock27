@@ -62,6 +62,7 @@ static char kLSNativeSliderStateKey;
 
 static void LSEnsureOverlays(UIView *container);
 static void LSSetOverlaysHidden(BOOL hidden);
+static void LSSetNativeSliderSuppressed(UIView *view, BOOL suppressed);
 static void LSSetPasscodeVisible(BOOL visible);
 static void LSHideLockScreenSystemUI(BOOL hide);
 static BOOL LSIsLockedNow(void);
@@ -405,7 +406,12 @@ static void LSStartPressHomePulse(void) {
 }
 
 static void LSEnsureOverlays(UIView *container) {
-    if (!gOverlayEnabled) { LSSetOverlaysHidden(YES); return; }
+    if (!gOverlayEnabled || LSPasscodeIsRequiredNow()) {
+        LSSetOverlaysHidden(YES);
+        LSSetNativeSliderSuppressed(gNativeGlintyView, NO);
+        LSSetNativeSliderSuppressed(gNativeSliderView, NO);
+        return;
+    }
     if (!container) return;
     if (!LSIsLockedNow() || gUnlocking || gCameraVisible || gPasscodeVisible) {
         LSSetOverlaysHidden(YES);
@@ -466,11 +472,11 @@ static void LSEnsureOverlays(UIView *container) {
 }
 
 static void LSQueueBootEnsure(void) {
-    if (!gOverlayEnabled || gBootEnsureQueued || gPasscodeVisible || gCameraVisible) return;
+    if (!gOverlayEnabled || gBootEnsureQueued || gPasscodeVisible || gCameraVisible || LSPasscodeIsRequiredNow()) return;
     gBootEnsureQueued = YES;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.40 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         gBootEnsureQueued = NO;
-        if (!gOverlayEnabled || gPasscodeVisible || gCameraVisible) return;
+        if (!gOverlayEnabled || gPasscodeVisible || gCameraVisible || LSPasscodeIsRequiredNow()) return;
 
         SBLockScreenManager *manager = LSManager();
         if (!manager) {
