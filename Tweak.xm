@@ -245,17 +245,7 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
     LCApplyColorToView(timeLabel ?: timeView, baseColor, alpha);
 
     if (dateView) {
-        UIFont *dateFont = dateLabel ? dateLabel.font : nil;
-        if (!dateFont && [dateView respondsToSelector:@selector(font)]) {
-            @try { dateFont = [dateView valueForKey:@"font"]; } @catch (NSException *exception) {}
-        }
-        if (!dateFont) dateFont = [UIFont systemFontOfSize:18.0];
-        UIFont *styledDateFont = [UIFont systemFontOfSize:dateFont.pointSize weight:-0.25 + (kFontWeight * 0.65)];
-        if (dateLabel) {
-            dateLabel.font = styledDateFont;
-        } else if ([dateView respondsToSelector:@selector(setFont:)]) {
-            [(id)dateView setFont:styledDateFont];
-        }
+        // Keep the system date typography untouched. Font weight applies to the clock only.
         LCApplyColorToView(dateLabel ?: dateView, baseColor, MIN(1.0, alpha + 0.18));
         dateView.alpha = 1.0;
     }
@@ -265,7 +255,7 @@ static NSString *LCShortLocalizedDate(void) {
     NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
     formatter.locale = [NSLocale currentLocale];
     formatter.timeZone = [NSTimeZone localTimeZone];
-    [formatter setLocalizedDateFormatFromTemplate:@"EEE d MMM"];
+    formatter.dateFormat = @"EEE d MMM";
     NSString *value = [formatter stringFromDate:[NSDate date]];
     if (value.length) {
         NSString *first = [[value substringToIndex:1] uppercaseString];
@@ -278,8 +268,7 @@ static void LCApplySystemDate(UIView *dateView, UILabel *dateLabel) {
     NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
     formatter.locale = [NSLocale currentLocale];
     formatter.timeZone = [NSTimeZone localTimeZone];
-    formatter.dateStyle = NSDateFormatterFullStyle;
-    formatter.timeStyle = NSDateFormatterNoStyle;
+    formatter.dateFormat = @"EEEE, d MMMM";
     NSString *value = [formatter stringFromDate:[NSDate date]];
     if (dateLabel) dateLabel.text = value;
     else if ([dateView respondsToSelector:@selector(setString:)]) [(id)dateView setString:value];
@@ -381,6 +370,24 @@ static void LCRefreshClockNow(void) {
     if ([view respondsToSelector:@selector(updateFormat)]) {
         [view updateFormat];
     }
+
+    // Some legacy iOS 9 builds cache the time string inside _UILegibilityLabel.
+    // Refresh that backing string explicitly after asking SpringBoard to reformat.
+    UIView *timeView = LCViewForIvarNames(view, @[@"_legibilityTimeLabel", @"_timeLabel"]);
+    UILabel *timeLabel = LCFindInnerLabel(timeView);
+    NSDateFormatter *timeFormatter = [[NSDateFormatter alloc] init];
+    timeFormatter.locale = [NSLocale currentLocale];
+    timeFormatter.timeZone = [NSTimeZone localTimeZone];
+    timeFormatter.dateStyle = NSDateFormatterNoStyle;
+    timeFormatter.timeStyle = NSDateFormatterShortStyle;
+    NSString *currentTime = [timeFormatter stringFromDate:[NSDate date]];
+    if (timeLabel) {
+        timeLabel.text = currentTime;
+    } else if ([timeView respondsToSelector:@selector(setString:)]) {
+        [(id)timeView setString:currentTime];
+    }
+    [timeView setNeedsDisplay];
+    [timeView setNeedsLayout];
     [view setNeedsLayout];
     [view layoutIfNeeded];
 }
@@ -454,16 +461,9 @@ static void LCScheduleMinuteRefresh(void) {
     timeView.center = CGPointMake(CGRectGetMidX(self.bounds), originalTimeY + kTimeOffsetY);
     if (dateView) {
         dateView.transform = CGAffineTransformIdentity;
-        if (kClockStyle == 2) {
-            // iOS 27 places its compact date line above the clock.
-            // Anchor it to the clock's actual frame instead of the legacy iOS 9 date position.
-            CGRect clockFrame = timeView.frame;
-            CGFloat dateHeight = MAX(16.0, CGRectGetHeight(dateView.bounds));
-            CGFloat dateCenterY = CGRectGetMinY(clockFrame) - (dateHeight * 0.5) - 5.0;
-            dateView.center = CGPointMake(CGRectGetMidX(self.bounds), dateCenterY + kDateOffsetY);
-        } else {
-            dateView.center = CGPointMake(CGRectGetMidX(self.bounds), originalDateY + kDateOffsetY);
-        }
+        // iOS 16 and iOS 27 share the same native date/clock geometry.
+        // Only their date strings differ.
+        dateView.center = CGPointMake(CGRectGetMidX(self.bounds), originalDateY + kDateOffsetY);
     }
 
     LS10DateViewDidLayout(self);

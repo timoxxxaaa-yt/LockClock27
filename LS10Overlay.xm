@@ -1,6 +1,8 @@
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
+#import <dlfcn.h>
+#import <mach/mach.h>
 
 @interface SBFLockScreenDateView : UIView
 @end
@@ -82,12 +84,19 @@ static BOOL LSContains(NSString *s, NSString *needle) {
     return [s rangeOfString:needle options:NSCaseInsensitiveSearch].location != NSNotFound;
 }
 
-static NSString *LSLabelText(UILabel *label) {
-    if (!label) return nil;
-    if (label.text.length) return label.text;
-    if (label.attributedText.length) return label.attributedText.string;
-    if (label.accessibilityLabel.length) return label.accessibilityLabel;
-    return nil;
+static NSString *LSLabelText(UIView *view) {
+    if (!view) return nil;
+    if ([view isKindOfClass:[UILabel class]]) {
+        UILabel *label = (UILabel *)view;
+        if (label.text.length) return label.text;
+        if (label.attributedText.length) return label.attributedText.string;
+        if (label.accessibilityLabel.length) return label.accessibilityLabel;
+    }
+    id string = LSSafeValue(view, @"string");
+    if ([string isKindOfClass:[NSString class]] && [string length]) return string;
+    id text = LSSafeValue(view, @"text");
+    if ([text isKindOfClass:[NSString class]] && [text length]) return text;
+    return view.accessibilityLabel.length ? view.accessibilityLabel : nil;
 }
 
 static UIImage *LSLockIconImage(BOOL unlocked) {
@@ -151,7 +160,37 @@ static BOOL LSIsLockedNow(void) {
     return m ? m.isUILocked : NO;
 }
 
+// SpringBoardServices exposes the authoritative lock/passcode state on iOS 7-9.
+// Use dynamic lookup so the tweak remains buildable against the legacy SDK.
+static BOOL LSPasscodeIsRequiredNow(void) {
+    typedef mach_port_t (*ServerPortFunction)(void);
+    typedef void (*LockStatusFunction)(mach_port_t, BOOL *, BOOL *);
+    static ServerPortFunction serverPort = NULL;
+    static LockStatusFunction lockStatus = NULL;
+    static BOOL attemptedLoad = NO;
+    if (!attemptedLoad) {
+        attemptedLoad = YES;
+        void *handle = dlopen("/System/Library/PrivateFrameworks/SpringBoardServices.framework/SpringBoardServices", RTLD_LAZY);
+        if (handle) {
+            serverPort = (ServerPortFunction)dlsym(handle, "SBSSpringBoardServerPort");
+            lockStatus = (LockStatusFunction)dlsym(handle, "SBGetScreenLockStatus");
+        }
+    }
+    if (!serverPort || !lockStatus) return NO;
+    BOOL locked = NO;
+    BOOL passcodeEnabled = NO;
+    lockStatus(serverPort(), &locked, &passcodeEnabled);
+    return locked && passcodeEnabled;
+}
+
 static void LSHideLockScreenSystemUI(BOOL hide) {
+    if (hide && LSPasscodeIsRequiredNow()) {
+        // Never hide SpringBoard's native lock/passcode flow on a protected device.
+        hide = NO;
+        LSSetOverlaysHidden(YES);
+        LSSetNativeSliderSuppressed(gNativeGlintyView, NO);
+        LSSetNativeSliderSuppressed(gNativeSliderView, NO);
+    }
     UIView *view = gLockVC ? gLockVC.view : nil;
     if (view) {
         view.hidden = hide;
@@ -193,7 +232,7 @@ static void LSSetNativeSliderSuppressed(UIView *view, BOOL suppressed) {
 }
 
 static BOOL LSCanReplaceNativeSlider(UIView *sourceView) {
-    if (!gOverlayEnabled || !LSIsLockedNow() || gUnlocking || gPasscodeVisible || gCameraVisible) return NO;
+    if (!gOverlayEnabled || !LSIsLockedNow() || gUnlocking || gPasscodeVisible || gCameraVisible || LSPasscodeIsRequiredNow()) return NO;
     LSEnsureOverlays(LSScreenContainer(sourceView));
     return topLockIconView.superview != nil && !topLockIconView.hidden &&
            pressHomeLabel.superview != nil && !pressHomeLabel.hidden;
@@ -234,12 +273,10 @@ static BOOL LSLooksLikeBattery(UILabel *label) {
            LSContains(text, @"charge");
 }
 
-static void LSCollectBattery(UIView *view, UIView *dateRef, UILabel **best, NSInteger *score) {
+static void LSCollectBattery(UIView *view, UIView *dateRef, UIView **best, NSInteger *score) {
     if (!view || !best || !score) return;
-    if ([view isKindOfClass:[UILabel class]]) {
-        UILabel *label = (UILabel *)view;
-        if (label != pressHomeLabel) {
-            NSString *text = LSLabelText(label);
+    if (view != pressHomeLabel) {
+            NSString *text = LSLabelText(view);
             BOOL hasWord = LSLooksLikeBattery(label);
             BOOL hasPercent = LSContains(text, @"%");
             if (hasWord || hasPercent) {
@@ -250,18 +287,17 @@ static void LSCollectBattery(UIView *view, UIView *dateRef, UILabel **best, NSIn
                 if (text.length > 80) s -= 20;
                 if (s > *score) {
                     *score = s;
-                    *best = label;
+                    *best = view;
                 }
             }
-        }
     }
     for (UIView *sub in [view.subviews copy]) {
         LSCollectBattery(sub, dateRef, best, score);
     }
 }
 
-static UILabel *LSFindBatteryLabel(UIView *root, UIView *dateRef) {
-    UILabel *best = nil;
+static UIView *LSFindBatteryLabel(UIView *root, UIView *dateRef) {
+    UIView *best = nil;
     NSInteger score = 0;
     LSCollectBattery(root, dateRef, &best, &score);
     return best;
@@ -310,7 +346,7 @@ static void LSRepositionBattery(UIView *root, UIView *dateView) {
     }
     UIView *lockRoot = gLockVC ? gLockVC.view : root;
     if (!lockRoot) return;
-    UILabel *battery = LSFindBatteryLabel(lockRoot, dateRef);
+    UIView *battery = LSFindBatteryLabel(lockRoot, dateRef);
     if (!battery) {
         UIWindow *win = lockRoot.window ?: dateView.window;
         if (win && win != lockRoot) battery = LSFindBatteryLabel(win, dateRef);
@@ -679,7 +715,12 @@ static void LSQueueBootEnsure(void) {
     SBLockScreenManager *manager = LSManager();
     SBBacklightController *backlight = [%c(SBBacklightController) sharedInstance];
     BOOL screenOn = backlight ? backlight.screenIsOn : YES;
-    if (!screenOn || !manager || gCameraVisible || gPasscodeVisible) {
+    if (!screenOn || !manager || gCameraVisible || gPasscodeVisible || LSPasscodeIsRequiredNow()) {
+        // With a device passcode, let SpringBoard process the Home/slide sequence.
+        // The native slider then presents the real passcode keypad.
+        LSSetOverlaysHidden(YES);
+        LSSetNativeSliderSuppressed(gNativeGlintyView, NO);
+        LSSetNativeSliderSuppressed(gNativeSliderView, NO);
         %orig;
         return;
     }
