@@ -303,10 +303,9 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     dateFormatter.locale = [NSLocale currentLocale];
     dateFormatter.timeZone = [NSTimeZone localTimeZone];
     if (style == 2) {
-        [dateFormatter setLocalizedDateFormatFromTemplate:@"EEE d MMM"];
+        dateFormatter.dateFormat = @"EEE d MMM";
     } else {
-        dateFormatter.dateStyle = NSDateFormatterFullStyle;
-        dateFormatter.timeStyle = NSDateFormatterNoStyle;
+        dateFormatter.dateFormat = @"EEEE, d MMMM";
     }
     NSString *previewDate = [dateFormatter stringFromDate:now];
     if (style == 2 && previewDate.length) {
@@ -338,7 +337,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     self.previewDateLabel.frame = previewDateFrame;
     self.previewTimeLabel.textColor = [color colorWithAlphaComponent:MIN(1.0, MAX(0.05, alpha))];
     self.previewDateLabel.textColor = [color colorWithAlphaComponent:MIN(1.0, MAX(0.05, alpha + 0.18))];
-    self.previewDateLabel.font = LC27SystemFont(16.0, -0.25 + (weightValue * 0.65));
+    self.previewDateLabel.font = LC27SystemFont(16.0, 0.0);
     self.previewTimeLabel.layer.shadowOpacity = (glass && style == 2) ? previewShadowOpacity : 0.0;
     self.previewTimeLabel.layer.shadowRadius = (glass && style == 2) ? previewShadowRadius : 0.0;
     self.previewTimeLabel.layer.shadowColor = [color colorWithAlphaComponent:0.42].CGColor;

@@ -265,8 +265,8 @@ static BOOL LSIsDescendant(UIView *view, UIView *ancestor) {
     return NO;
 }
 
-static BOOL LSLooksLikeBattery(UILabel *label) {
-    NSString *text = LSLabelText(label);
+static BOOL LSLooksLikeBattery(UIView *view) {
+    NSString *text = LSLabelText(view);
     if (!text.length) return NO;
     return LSContains(text, @"заряд") ||
            LSContains(text, @"battery") ||
@@ -276,20 +276,20 @@ static BOOL LSLooksLikeBattery(UILabel *label) {
 static void LSCollectBattery(UIView *view, UIView *dateRef, UIView **best, NSInteger *score) {
     if (!view || !best || !score) return;
     if (view != pressHomeLabel) {
-            NSString *text = LSLabelText(view);
-            BOOL hasWord = LSLooksLikeBattery(label);
-            BOOL hasPercent = LSContains(text, @"%");
-            if (hasWord || hasPercent) {
-                NSInteger s = 0;
-                if (hasWord) s += 100;
-                if (hasPercent) s += 30;
-                if (dateRef && LSIsDescendant(label, dateRef)) s += 15;
-                if (text.length > 80) s -= 20;
-                if (s > *score) {
-                    *score = s;
-                    *best = view;
-                }
+        NSString *text = LSLabelText(view);
+        BOOL hasWord = LSLooksLikeBattery(view);
+        BOOL hasPercent = LSContains(text, @"%");
+        if (hasWord || hasPercent) {
+            NSInteger s = 0;
+            if (hasWord) s += 100;
+            if (hasPercent) s += 30;
+            if (dateRef && LSIsDescendant(view, dateRef)) s += 15;
+            if (text.length > 80) s -= 20;
+            if (s > *score) {
+                *score = s;
+                *best = view;
             }
+        }
     }
     for (UIView *sub in [view.subviews copy]) {
         LSCollectBattery(sub, dateRef, best, score);
