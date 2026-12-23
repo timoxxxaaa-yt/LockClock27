@@ -75,7 +75,7 @@ static void LoadPreferences(void) {
 
     kEnabled = prefs[@"enabled"] ? [prefs[@"enabled"] boolValue] : YES;
     kLS18Enabled = prefs[@"lockScreen18Enabled"] ? [prefs[@"lockScreen18Enabled"] boolValue] : YES;
-    kClockStyle = prefs[@"clockStyle"] ? [prefs[@"clockStyle"] integerValue] : 4;
+    kClockStyle = prefs[@"clockStyle"] ? [prefs[@"clockStyle"] integerValue] : 2;
     if (kClockStyle < 0 || kClockStyle > 2) kClockStyle = 2;
     kHideCameraGrabber = prefs[@"hideCamera"] ? [prefs[@"hideCamera"] boolValue] : NO;
 
