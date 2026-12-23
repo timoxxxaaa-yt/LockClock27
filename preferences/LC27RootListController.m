@@ -301,11 +301,18 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     NSDate *now = [NSDate date];
     NSDateFormatter *dateFormatter = [[NSDateFormatter alloc] init];
     dateFormatter.locale = [NSLocale currentLocale];
-    [dateFormatter setLocalizedDateFormatFromTemplate:@"EEE d MMM"];
     dateFormatter.timeZone = [NSTimeZone localTimeZone];
-    NSString *shortDate = [dateFormatter stringFromDate:now];
-    if (shortDate.length) shortDate = [[[shortDate substringToIndex:1] uppercaseString] stringByAppendingString:[shortDate substringFromIndex:1]];
-    self.previewDateLabel.text = shortDate;
+    if (style == 2) {
+        [dateFormatter setLocalizedDateFormatFromTemplate:@"EEE d MMM"];
+    } else {
+        dateFormatter.dateStyle = NSDateFormatterFullStyle;
+        dateFormatter.timeStyle = NSDateFormatterNoStyle;
+    }
+    NSString *previewDate = [dateFormatter stringFromDate:now];
+    if (style == 2 && previewDate.length) {
+        previewDate = [[[previewDate substringToIndex:1] uppercaseString] stringByAppendingString:[previewDate substringFromIndex:1]];
+    }
+    self.previewDateLabel.text = previewDate;
     NSDateFormatter *timeFormatter = [[NSDateFormatter alloc] init];
     timeFormatter.dateStyle = NSDateFormatterNoStyle;
     timeFormatter.timeStyle = NSDateFormatterShortStyle;

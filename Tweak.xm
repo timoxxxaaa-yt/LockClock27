@@ -408,8 +408,13 @@ static void LCScheduleMinuteRefresh(void) {
     UILabel *timeLabel = LCFindInnerLabel(timeView);
     UILabel *dateLabel = LCFindInnerLabel(dateView);
     if (dateView) {
-        if (kEnabled) LCApplyShortDate(dateView, dateLabel);
-        else LCApplySystemDate(dateView, dateLabel);
+        if (kEnabled && kClockStyle == 2) {
+            // The compact "Thu 24 Dec" date belongs only to the iOS 27 profile.
+            LCApplyShortDate(dateView, dateLabel);
+        } else {
+            // Keep the native full date presentation for iOS 10 and iOS 16.
+            LCApplySystemDate(dateView, dateLabel);
+        }
     }
 
     if (!kEnabled) {
