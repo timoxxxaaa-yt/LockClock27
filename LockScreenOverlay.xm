@@ -52,7 +52,11 @@ static BOOL gUnlocking = NO;
 static BOOL gPasscodeVisible = NO;
 static BOOL gCameraVisible = NO;
 static BOOL gBootEnsureQueued = NO;
+static NSUInteger gBootEnsureAttempts = 0;
 static BOOL gOverlayEnabled = YES;
+static __weak UIView *gNativeGlintyView = nil;
+static __weak UIView *gNativeSliderView = nil;
+static char kLSNativeSliderStateKey;
 
 static void LSEnsureOverlays(UIView *container);
 static void LSSetOverlaysHidden(BOOL hidden);
@@ -60,7 +64,6 @@ static void LSSetPasscodeVisible(BOOL visible);
 static void LSHideLockScreenSystemUI(BOOL hide);
 static BOOL LSIsLockedNow(void);
 static void LSRepositionBattery(UIView *root, UIView *dateView);
-static void LSDisableSliderContainer(UIView *sliderView);
 static void LSQueueBootEnsure(void);
 static void LSStartPressHomePulse(void);
 static void LSSetLockIconUnlocked(BOOL unlocked);
@@ -166,6 +169,48 @@ static void LSSetOverlaysHidden(BOOL hidden) {
     if (topLockIconView) topLockIconView.hidden = hidden;
 }
 
+static void LSSetNativeSliderSuppressed(UIView *view, BOOL suppressed) {
+    if (!view) return;
+    NSDictionary *state = objc_getAssociatedObject(view, &kLSNativeSliderStateKey);
+    if (suppressed) {
+        if (!state) {
+            state = @{
+                @"hidden": @(view.hidden),
+                @"alpha": @(view.alpha),
+                @"interaction": @(view.userInteractionEnabled)
+            };
+            objc_setAssociatedObject(view, &kLSNativeSliderStateKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        view.hidden = YES;
+        view.alpha = 0.0;
+        view.userInteractionEnabled = NO;
+    } else if (state) {
+        view.hidden = [state[@"hidden"] boolValue];
+        view.alpha = [state[@"alpha"] floatValue];
+        view.userInteractionEnabled = [state[@"interaction"] boolValue];
+        objc_setAssociatedObject(view, &kLSNativeSliderStateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
+static BOOL LSCanReplaceNativeSlider(UIView *sourceView) {
+    if (!gOverlayEnabled || !LSIsLockedNow() || gUnlocking || gPasscodeVisible || gCameraVisible) return NO;
+    LSEnsureOverlays(LSScreenContainer(sourceView));
+    return topLockIconView.superview != nil && !topLockIconView.hidden &&
+           pressHomeLabel.superview != nil && !pressHomeLabel.hidden;
+}
+
+static BOOL LSContainsVisiblePasscodeView(UIView *root) {
+    if (!root) return NO;
+    Class keypadClass = NSClassFromString(@"SBUIPasscodeLockViewWithKeypad");
+    if (keypadClass && [root isKindOfClass:keypadClass]) {
+        return !root.hidden && root.alpha > 0.01 && root.window != nil;
+    }
+    for (UIView *subview in [root.subviews copy]) {
+        if (LSContainsVisiblePasscodeView(subview)) return YES;
+    }
+    return NO;
+}
+
 static BOOL LSIsDescendant(UIView *view, UIView *ancestor) {
     if (!view || !ancestor) return NO;
     UIView *cur = view;
@@ -263,38 +308,36 @@ static void LSRepositionBattery(UIView *root, UIView *dateView) {
     }
 }
 
-static void LSDisableSliderContainer(UIView *sliderView) {
-    if (!sliderView) return;
-    UIView *container = sliderView.superview;
-    if (!container) return;
-    if ([container isKindOfClass:[UIWindow class]]) return;
-    if (gLockVC && container == gLockVC.view) return;
-    NSString *name = NSStringFromClass([container class]);
-    if (LSContains(name, @"SBLockScreenView")) return;
-    if (!LSContains(name, @"Slider") && !LSContains(name, @"Scroll") && !LSContains(name, @"Glinty")) return;
-    container.hidden = YES;
-    container.alpha = 0.0;
-    container.userInteractionEnabled = NO;
-    for (UIGestureRecognizer *g in container.gestureRecognizers) {
-        if ([g isKindOfClass:[UIPanGestureRecognizer class]]) g.enabled = NO;
-    }
-}
-
 static void LSSetPasscodeVisible(BOOL visible) {
-    gPasscodeVisible = visible;
     if (visible) {
+        gPasscodeVisible = YES;
         LSSetOverlaysHidden(YES);
-    } else if (LSIsLockedNow() && !gCameraVisible && !gUnlocking) {
-        UIView *container = nil;
-        for (UIWindow *w in [UIApplication sharedApplication].windows) {
-            if (w.isKeyWindow) {
-                container = w;
+        LSSetNativeSliderSuppressed(gNativeGlintyView, NO);
+        LSSetNativeSliderSuppressed(gNativeSliderView, NO);
+        return;
+    }
+
+    // The keypad can briefly leave/re-enter a window during passcode transitions.
+    // Re-check after the transition instead of exposing custom UI too early.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.20 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        BOOL keypadStillVisible = NO;
+        for (UIWindow *window in [UIApplication sharedApplication].windows) {
+            if (LSContainsVisiblePasscodeView(window)) {
+                keypadStillVisible = YES;
                 break;
             }
         }
-        LSEnsureOverlays(container);
-        LSSetOverlaysHidden(NO);
-    }
+        if (keypadStillVisible) {
+            gPasscodeVisible = YES;
+            LSSetOverlaysHidden(YES);
+            return;
+        }
+        gPasscodeVisible = NO;
+        if (LSIsLockedNow() && !gCameraVisible && !gUnlocking) {
+            gBootEnsureAttempts = 0;
+            LSQueueBootEnsure();
+        }
+    });
 }
 
 static void LSStartPressHomePulse(void) {
@@ -371,20 +414,45 @@ static void LSEnsureOverlays(UIView *container) {
 }
 
 static void LSQueueBootEnsure(void) {
-    if (!gOverlayEnabled || gBootEnsureQueued) return;
+    if (!gOverlayEnabled || gBootEnsureQueued || gPasscodeVisible || gCameraVisible) return;
     gBootEnsureQueued = YES;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.40 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         gBootEnsureQueued = NO;
-        SBLockScreenManager *m = LSManager();
-        if (!m || !m.isUILocked) return;
-        SBLockScreenViewController *vc = m.lockScreenViewController;
-        if (!vc) return;
-        gLockVC = vc;
-        UIView *container = LSScreenContainer(vc.view);
-        if (!container) return;
+        if (!gOverlayEnabled || gPasscodeVisible || gCameraVisible) return;
+
+        SBLockScreenManager *manager = LSManager();
+        if (!manager) {
+            if (++gBootEnsureAttempts < 25) LSQueueBootEnsure();
+            return;
+        }
+        if (!manager.isUILocked) {
+            gBootEnsureAttempts = 0;
+            return;
+        }
+
+        SBLockScreenViewController *controller = manager.lockScreenViewController;
+        if (!controller || !controller.isViewLoaded || !controller.view.window) {
+            if (++gBootEnsureAttempts < 25) LSQueueBootEnsure();
+            return;
+        }
+
+        gLockVC = controller;
+        UIView *container = LSScreenContainer(controller.view);
+        if (!container || CGRectIsEmpty(container.bounds)) {
+            if (++gBootEnsureAttempts < 25) LSQueueBootEnsure();
+            return;
+        }
+
         LSEnsureOverlays(container);
+        BOOL ready = topLockIconView.superview == container && pressHomeLabel.superview == container;
+        if (!ready) {
+            if (++gBootEnsureAttempts < 25) LSQueueBootEnsure();
+            return;
+        }
+
+        gBootEnsureAttempts = 0;
         LSSetOverlaysHidden(NO);
-        LSRepositionBattery(vc.view, gDateView);
+        LSRepositionBattery(controller.view, gDateView);
     });
 }
 
@@ -392,25 +460,13 @@ static void LSQueueBootEnsure(void) {
 %hook _UIGlintyStringView
 - (void)layoutSubviews {
     %orig;
-    self.hidden = YES;
-    self.alpha = 0.0;
-    self.userInteractionEnabled = NO;
-    LSDisableSliderContainer(self);
-    if (!gCameraVisible && !gPasscodeVisible) {
-        UIView *container = LSScreenContainer(self);
-        LSEnsureOverlays(container);
-    }
+    gNativeGlintyView = self;
+    LSSetNativeSliderSuppressed(self, LSCanReplaceNativeSlider(self));
 }
 - (void)didMoveToWindow {
     %orig;
-    self.hidden = YES;
-    self.alpha = 0.0;
-    self.userInteractionEnabled = NO;
-    LSDisableSliderContainer(self);
-    if (!gCameraVisible && !gPasscodeVisible) {
-        UIView *container = LSScreenContainer(self);
-        LSEnsureOverlays(container);
-    }
+    gNativeGlintyView = self;
+    LSSetNativeSliderSuppressed(self, LSCanReplaceNativeSlider(self));
 }
 %end
 %end
@@ -419,17 +475,13 @@ static void LSQueueBootEnsure(void) {
 %hook SBLockScreenSliderView
 - (void)layoutSubviews {
     %orig;
-    self.hidden = YES;
-    self.alpha = 0.0;
-    self.userInteractionEnabled = NO;
-    LSDisableSliderContainer(self);
+    gNativeSliderView = self;
+    LSSetNativeSliderSuppressed(self, LSCanReplaceNativeSlider(self));
 }
 - (void)didMoveToWindow {
     %orig;
-    self.hidden = YES;
-    self.alpha = 0.0;
-    self.userInteractionEnabled = NO;
-    LSDisableSliderContainer(self);
+    gNativeSliderView = self;
+    LSSetNativeSliderSuppressed(self, LSCanReplaceNativeSlider(self));
 }
 %end
 %end
@@ -507,6 +559,7 @@ static void LSQueueBootEnsure(void) {
 }
 - (void)viewWillAppear:(BOOL)animated {
     %orig;
+    gBootEnsureAttempts = 0;
     gLockVC = (SBLockScreenViewController *)self;
     if (LSIsLockedNow() && !gCameraVisible && !gPasscodeVisible) {
         LSHideLockScreenSystemUI(NO);
@@ -545,13 +598,8 @@ static void LSQueueBootEnsure(void) {
     %orig;
     gCameraVisible = NO;
     if (LSIsLockedNow() && !gPasscodeVisible) {
-        for (UIWindow *w in [UIApplication sharedApplication].windows) {
-            if (w.isKeyWindow) {
-                LSEnsureOverlays(w);
-                LSSetOverlaysHidden(NO);
-                break;
-            }
-        }
+        gBootEnsureAttempts = 0;
+        LSQueueBootEnsure();
     }
 }
 %end
@@ -679,6 +727,7 @@ static void LSQueueBootEnsure(void) {
 }
 - (void)_handleLockStateChanged {
     %orig;
+    gBootEnsureAttempts = 0;
     LSQueueBootEnsure();
 }
 %end
@@ -690,7 +739,11 @@ void LS18SetEnabled(BOOL enabled) {
     gOverlayEnabled = enabled;
     if (!enabled) {
         LSSetOverlaysHidden(YES);
+        LSSetNativeSliderSuppressed(gNativeGlintyView, NO);
+        LSSetNativeSliderSuppressed(gNativeSliderView, NO);
+        gBootEnsureAttempts = 0;
     } else if (changed) {
+        gBootEnsureAttempts = 0;
         LSQueueBootEnsure();
     }
 }
