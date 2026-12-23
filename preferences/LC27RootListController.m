@@ -22,23 +22,15 @@ static NSString * const LC27PreferencesPath = @"/var/mobile/Library/Preferences/
 
 static NSDictionary *LC27DefaultProfileValues(NSInteger style) {
     switch (style) {
-        case 0:
+        case 0: // iOS 10
             return @{@"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @0.0,
                      @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
                      @"timeOffsetY": @0.0, @"dateOffsetY": @0.0};
-        case 1:
+        case 1: // iOS 16
             return @{@"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @0.25,
                      @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
                      @"timeOffsetY": @0.0, @"dateOffsetY": @0.0};
-        case 2:
-            return @{@"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @1.0,
-                     @"glassTransparency": @0.0, @"clockColor": @0, @"glassEffect": @NO,
-                     @"timeOffsetY": @-30.0, @"dateOffsetY": @87.0};
-        case 3:
-            return @{@"clockSize": @1.0, @"clockHeight": @2.0, @"fontWeight": @0.55,
-                     @"glassTransparency": @65.0, @"clockColor": @0, @"glassEffect": @YES,
-                     @"timeOffsetY": @0.0, @"dateOffsetY": @0.0};
-        case 4:
+        case 2: // iOS 27
         default:
             return @{@"clockSize": @1.30, @"clockHeight": @4.0, @"fontWeight": @0.55,
                      @"glassTransparency": @100.0, @"clockColor": @0, @"glassEffect": @YES,
@@ -84,7 +76,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
         return prefs[key] ?: [specifier propertyForKey:@"default"];
     }
 
-    NSInteger style = [prefs[@"clockStyle"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockStyle"] integerValue] : 4;
+    NSInteger style = [prefs[@"clockStyle"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockStyle"] integerValue] : 2;
     NSString *profileKey = [NSString stringWithFormat:@"%ld", (long)style];
     NSDictionary *profiles = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? prefs[@"profiles"] : nil;
     NSDictionary *profile = [profiles[profileKey] isKindOfClass:[NSDictionary class]] ? profiles[profileKey] : nil;
@@ -106,21 +98,25 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
         prefs[key] = value;
     } else {
         NSInteger style = [prefs[@"clockStyle"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockStyle"] integerValue] : 4;
-        NSArray *styles = @[@0, @1, @2, @3, @4];
+        NSArray *styles = @[@0, @1, @2];
         NSMutableDictionary *profiles = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? [prefs[@"profiles"] mutableCopy] : [NSMutableDictionary dictionary];
 
         if (profiles.count == 0) {
             NSArray *legacyKeys = @[@"clockSize", @"clockHeight", @"fontWeight", @"glassTransparency",
                                     @"customAlpha", @"clockColor", @"glassEffect", @"timeOffsetY", @"dateOffsetY"];
             for (NSNumber *styleNumber in styles) {
-                NSMutableDictionary *values = [LC27DefaultProfileValues([styleNumber integerValue]) mutableCopy];
-                if ([styleNumber integerValue] == 2) {
-                    for (NSString *legacyKey in legacyKeys) {
-                        if (prefs[legacyKey]) values[legacyKey] = prefs[legacyKey];
-                    }
-                }
-                profiles[[styleNumber stringValue]] = values;
+                profiles[[styleNumber stringValue]] = [LC27DefaultProfileValues([styleNumber integerValue]) mutableCopy];
             }
+            NSDictionary *oldProfiles = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? prefs[@"profiles"] : nil;
+            if (oldProfiles[@"0"]) profiles[@"0"] = [oldProfiles[@"0"] mutableCopy];
+            if (oldProfiles[@"1"]) profiles[@"1"] = [oldProfiles[@"1"] mutableCopy];
+            if (oldProfiles[@"4"]) profiles[@"2"] = [oldProfiles[@"4"] mutableCopy];
+            if (!oldProfiles) {
+                NSMutableDictionary *legacyProfile = [profiles[@"1"] mutableCopy];
+                for (NSString *legacyKey in legacyKeys) if (prefs[legacyKey]) legacyProfile[legacyKey] = prefs[legacyKey];
+                profiles[@"1"] = legacyProfile;
+            }
+            prefs[@"profileSchemaVersion"] = @2;
         }
 
         NSString *profileKey = [NSString stringWithFormat:@"%ld", (long)style];
@@ -220,31 +216,20 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     CGFloat previewShadowOpacity = 0.32;
     CGFloat previewShadowRadius = 4.0;
     switch (style) {
-        case 0:
+        case 0: // iOS 10
             baseFontSize = 78.0;
             fontWeight = -0.65;
             alpha = MAX(0.75, alpha);
             previewShadowOpacity = 0.12;
             previewShadowRadius = 2.0;
             break;
-        case 1:
+        case 1: // iOS 16
             baseFontSize = 84.0;
             fontWeight = MAX(0.0, fontWeight);
             previewShadowOpacity = 0.16;
             previewShadowRadius = 2.5;
             break;
-        case 2:
-            baseFontSize = 95.0;
-            fontWeight = MAX(0.25, fontWeight);
-            previewShadowOpacity = 0.16;
-            previewShadowRadius = 2.5;
-            break;
-        case 3:
-            baseFontSize = 84.0;
-            previewShadowOpacity = 0.18;
-            previewShadowRadius = 2.5;
-            break;
-        case 4:
+        case 2: // iOS 27
         default:
             baseFontSize = 84.0;
             previewShadowOpacity = 0.32;
@@ -284,7 +269,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     self.previewTimeLabel.layer.shadowOpacity = glass ? previewShadowOpacity : 0.0;
     self.previewTimeLabel.layer.shadowRadius = glass ? previewShadowRadius : 0.0;
     self.previewTimeLabel.layer.shadowColor = color.CGColor;
-    self.previewTimeLabel.layer.compositingFilter = (glass && style == 4) ? @"plusL" : nil;
+    self.previewTimeLabel.layer.compositingFilter = (glass && style == 2) ? @"plusL" : nil;
     self.previewDateLabel.frame = CGRectMake(12, 34, CGRectGetWidth(self.clockPreview.bounds) - 24, 24);
 }
 
