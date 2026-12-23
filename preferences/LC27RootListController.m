@@ -52,7 +52,8 @@ static NSDictionary *LC27ReadPreferences(void) {
 
         NSDictionary *old10 = [existing[@"0"] isKindOfClass:[NSDictionary class]] ? existing[@"0"] : nil;
         NSDictionary *old16 = [existing[@"1"] isKindOfClass:[NSDictionary class]] ? existing[@"1"] : nil;
-        NSDictionary *old27 = [existing[@"4"] isKindOfClass:[NSDictionary class]] ? existing[@"4"] : nil;
+        NSDictionary *old27 = (schemaVersion >= 3 && [existing[@"2"] isKindOfClass:[NSDictionary class]])
+            ? existing[@"2"] : ([existing[@"4"] isKindOfClass:[NSDictionary class]] ? existing[@"4"] : nil);
         if (old10) profiles[@"0"] = [old10 mutableCopy];
         if (old16) profiles[@"1"] = [old16 mutableCopy];
         if (old27) profiles[@"2"] = [old27 mutableCopy];

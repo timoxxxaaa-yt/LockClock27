@@ -93,13 +93,14 @@ static void LoadPreferences(void) {
         NSMutableDictionary *migrated = [NSMutableDictionary dictionary];
         NSDictionary *old0 = [profiles[@"0"] isKindOfClass:[NSDictionary class]] ? profiles[@"0"] : nil;
         NSDictionary *old1 = [profiles[@"1"] isKindOfClass:[NSDictionary class]] ? profiles[@"1"] : nil;
-        NSDictionary *old4 = [profiles[@"4"] isKindOfClass:[NSDictionary class]] ? profiles[@"4"] : nil;
+        NSDictionary *old27 = (schemaVersion >= 3 && [profiles[@"2"] isKindOfClass:[NSDictionary class]])
+            ? profiles[@"2"] : ([profiles[@"4"] isKindOfClass:[NSDictionary class]] ? profiles[@"4"] : nil);
         NSMutableDictionary *ios10 = [LCDefaultProfileValues(0) mutableCopy];
         NSMutableDictionary *ios16 = [LCDefaultProfileValues(1) mutableCopy];
         NSMutableDictionary *ios27 = [LCDefaultProfileValues(2) mutableCopy];
         if (old0) [ios10 addEntriesFromDictionary:old0];
         if (old1) [ios16 addEntriesFromDictionary:old1];
-        if (old4) [ios27 addEntriesFromDictionary:old4];
+        if (old27) [ios27 addEntriesFromDictionary:old27];
         if (!profiles) {
             NSArray *keys = @[@"clockSize", @"clockHeight", @"fontWeight", @"glassTransparency",
                               @"customAlpha", @"clockColor", @"glassEffect", @"timeOffsetY", @"dateOffsetY"];
