@@ -18,11 +18,10 @@
   <path d="M42 31 H86" stroke="#ffffff" stroke-opacity=".72" stroke-width="2.2" stroke-linecap="round"/>
   <g fill="none" stroke="#ffffff" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round">
     <g transform="translate(22 48)"><path d="M2 1 H15 M1 2 V13 M16 2 V13 M2 15 H15 M16 17 V28 M2 30 H15"/></g>
-    <g transform="translate(45 48)"><path d="M2 1 H15 M1 2 V13 M16 2 V13 M2 15 H15 M16 17 V28"/></g>
-    <g transform="translate(75 48)"><path d="M16 2 V13 M16 17 V28"/></g>
-    <g transform="translate(98 48)"><path d="M16 2 V13 M16 17 V28"/></g>
+    <g transform="translate(57 48)"><path d="M2 1 H15 M1 2 V13 M16 2 V13 M2 15 H15 M16 17 V28"/></g>
+    <g transform="translate(88 48)"><path d="M16 2 V13 M16 17 V28"/></g>
   </g>
-  <circle cx="67" cy="58" r="2" fill="#b9f1ff"/><circle cx="67" cy="70" r="2" fill="#b9f1ff"/>
+  <circle cx="48" cy="58" r="2" fill="#b9f1ff"/><circle cx="48" cy="70" r="2" fill="#b9f1ff"/>
   <rect x="17" y="91" width="94" height="21" rx="10.5" fill="url(#glass)" stroke="#d7f6ff" stroke-opacity=".42" stroke-width=".8"/>
   <path d="M28 101.5 H100" stroke="#ffffff" stroke-opacity=".16" stroke-width="1" stroke-linecap="round"/>
   <circle cx="64" cy="101.5" r="2" fill="#b9f1ff" fill-opacity=".9"/>
