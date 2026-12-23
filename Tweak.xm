@@ -76,6 +76,7 @@ static void LoadPreferences(void) {
     kEnabled = prefs[@"enabled"] ? [prefs[@"enabled"] boolValue] : YES;
     kLS18Enabled = prefs[@"lockScreen18Enabled"] ? [prefs[@"lockScreen18Enabled"] boolValue] : YES;
     kClockStyle = prefs[@"clockStyle"] ? [prefs[@"clockStyle"] integerValue] : 2;
+    if (kClockStyle == 3 || kClockStyle == 4) kClockStyle = 2;
     if (kClockStyle < 0 || kClockStyle > 2) kClockStyle = 2;
     kHideCameraGrabber = prefs[@"hideCamera"] ? [prefs[@"hideCamera"] boolValue] : NO;
 
@@ -104,6 +105,7 @@ static void LoadPreferences(void) {
         migrated[@"2"] = ios27;
         prefs[@"profiles"] = migrated;
         prefs[@"profileSchemaVersion"] = @2;
+        if ([prefs[@"clockStyle"] integerValue] > 2) prefs[@"clockStyle"] = @2;
         [prefs writeToFile:path atomically:YES];
         profiles = migrated;
     }
