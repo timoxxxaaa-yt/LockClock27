@@ -39,8 +39,44 @@ static NSDictionary *LC27DefaultProfileValues(NSInteger style) {
 }
 
 static NSDictionary *LC27ReadPreferences(void) {
-    NSDictionary *prefs = [NSDictionary dictionaryWithContentsOfFile:LC27PreferencesPath];
-    return prefs ?: @{};
+    NSMutableDictionary *prefs = [LC27ReadPreferences() mutableCopy];
+
+    NSDictionary *existing = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? prefs[@"profiles"] : nil;
+    NSInteger schemaVersion = [prefs[@"profileSchemaVersion"] integerValue];
+    if (!existing || schemaVersion < 2) {
+        NSMutableDictionary *profiles = [NSMutableDictionary dictionary];
+        profiles[@"0"] = [LC27DefaultProfileValues(0) mutableCopy];
+        profiles[@"1"] = [LC27DefaultProfileValues(1) mutableCopy];
+        profiles[@"2"] = [LC27DefaultProfileValues(2) mutableCopy];
+
+        NSDictionary *old10 = [existing[@"0"] isKindOfClass:[NSDictionary class]] ? existing[@"0"] : nil;
+        NSDictionary *old16 = [existing[@"1"] isKindOfClass:[NSDictionary class]] ? existing[@"1"] : nil;
+        NSDictionary *old27 = [existing[@"4"] isKindOfClass:[NSDictionary class]] ? existing[@"4"] : nil;
+        if (old10) profiles[@"0"] = [old10 mutableCopy];
+        if (old16) profiles[@"1"] = [old16 mutableCopy];
+        if (old27) profiles[@"2"] = [old27 mutableCopy];
+
+        if (!existing) {
+            NSMutableDictionary *legacy = [profiles[@"1"] mutableCopy];
+            NSArray *keys = @[@"clockSize", @"clockHeight", @"fontWeight", @"glassTransparency",
+                              @"customAlpha", @"clockColor", @"glassEffect", @"timeOffsetY", @"dateOffsetY"];
+            for (NSString *key in keys) if (prefs[key]) legacy[key] = prefs[key];
+            profiles[@"1"] = legacy;
+        }
+
+        prefs[@"profiles"] = profiles;
+        prefs[@"profileSchemaVersion"] = @2;
+        NSInteger oldStyle = [prefs[@"clockStyle"] integerValue];
+        if (oldStyle < 0 || oldStyle > 2) prefs[@"clockStyle"] = @2;
+        [prefs writeToFile:LC27PreferencesPath atomically:YES];
+    } else {
+        NSInteger style = [prefs[@"clockStyle"] integerValue];
+        if (style < 0 || style > 2) {
+            prefs[@"clockStyle"] = @2;
+            [prefs writeToFile:LC27PreferencesPath atomically:YES];
+        }
+    }
+    return prefs;
 }
 
 @interface LC27RootListController ()
@@ -98,25 +134,12 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
         prefs[key] = value;
     } else {
         NSInteger style = [prefs[@"clockStyle"] respondsToSelector:@selector(integerValue)] ? [prefs[@"clockStyle"] integerValue] : 2;
-        NSArray *styles = @[@0, @1, @2];
         NSMutableDictionary *profiles = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? [prefs[@"profiles"] mutableCopy] : [NSMutableDictionary dictionary];
-
-        if (profiles.count == 0) {
-            NSArray *legacyKeys = @[@"clockSize", @"clockHeight", @"fontWeight", @"glassTransparency",
-                                    @"customAlpha", @"clockColor", @"glassEffect", @"timeOffsetY", @"dateOffsetY"];
-            for (NSNumber *styleNumber in styles) {
-                profiles[[styleNumber stringValue]] = [LC27DefaultProfileValues([styleNumber integerValue]) mutableCopy];
+        for (NSInteger profileIndex = 0; profileIndex < 3; profileIndex++) {
+            NSString *profileKey = [NSString stringWithFormat:@"%ld", (long)profileIndex];
+            if (![profiles[profileKey] isKindOfClass:[NSDictionary class]]) {
+                profiles[profileKey] = [LC27DefaultProfileValues(profileIndex) mutableCopy];
             }
-            NSDictionary *oldProfiles = [prefs[@"profiles"] isKindOfClass:[NSDictionary class]] ? prefs[@"profiles"] : nil;
-            if (oldProfiles[@"0"]) profiles[@"0"] = [oldProfiles[@"0"] mutableCopy];
-            if (oldProfiles[@"1"]) profiles[@"1"] = [oldProfiles[@"1"] mutableCopy];
-            if (oldProfiles[@"4"]) profiles[@"2"] = [oldProfiles[@"4"] mutableCopy];
-            if (!oldProfiles) {
-                NSMutableDictionary *legacyProfile = [profiles[@"1"] mutableCopy];
-                for (NSString *legacyKey in legacyKeys) if (prefs[legacyKey]) legacyProfile[legacyKey] = prefs[legacyKey];
-                profiles[@"1"] = legacyProfile;
-            }
-            prefs[@"profileSchemaVersion"] = @2;
         }
 
         NSString *profileKey = [NSString stringWithFormat:@"%ld", (long)style];
