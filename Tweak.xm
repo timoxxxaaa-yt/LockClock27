@@ -242,11 +242,17 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
     } else if ([timeView respondsToSelector:@selector(setFont:)]) {
         if (targetFont) [(id)timeView setFont:targetFont];
     }
-    LCApplyColorToView(timeLabel ?: timeView, baseColor, alpha);
+    // Apply tint to both the backing legibility view and any nested UILabel.
+    // On older SpringBoard builds the visible text can be rendered by the parent view.
+    LCApplyColorToView(timeView, baseColor, alpha);
+    if (timeLabel && timeLabel != timeView) LCApplyColorToView(timeLabel, baseColor, alpha);
 
     if (dateView) {
         // Keep the system date typography untouched. Font weight applies to the clock only.
-        LCApplyColorToView(dateLabel ?: dateView, baseColor, MIN(1.0, alpha + 0.18));
+        LCApplyColorToView(dateView, baseColor, MIN(1.0, alpha + 0.18));
+        if (dateLabel && dateLabel != dateView) {
+            LCApplyColorToView(dateLabel, baseColor, MIN(1.0, alpha + 0.18));
+        }
         dateView.alpha = 1.0;
     }
 }
