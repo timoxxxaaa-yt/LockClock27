@@ -264,11 +264,19 @@ static UILabel *LSFindBatteryLabel(UIView *root, UIView *dateRef) {
 
 static UIView *LSFindDateReference(UIView *dateView) {
     if (!dateView) return nil;
-    id obj = LSSafeValue(dateView, @"_dateLabel");
-    if ([obj isKindOfClass:[UIView class]]) return (UIView *)obj;
-    id timeObj = LSSafeValue(dateView, @"_timeLabel");
-    if ([timeObj isKindOfClass:[UIView class]]) return (UIView *)timeObj;
-    return nil;
+    // iOS 9 can position its battery label relative to the legibility views,
+    // while the ordinary UILabel ivars remain present but are not the live clock.
+    NSArray *keys = @[@"_legibilityDateLabel", @"_dateLabel",
+                      @"_legibilityTimeLabel", @"_timeLabel"];
+    UIView *firstCandidate = nil;
+    for (NSString *key in keys) {
+        id candidate = LSSafeValue(dateView, key);
+        if (![candidate isKindOfClass:[UIView class]]) continue;
+        UIView *view = (UIView *)candidate;
+        if (!firstCandidate) firstCandidate = view;
+        if (!view.hidden && view.alpha > 0.01 && view.window) return view;
+    }
+    return firstCandidate;
 }
 
 static void LSAlignCenterY(UIView *moving, UIView *dateRef) {
