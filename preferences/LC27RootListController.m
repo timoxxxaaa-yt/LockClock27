@@ -33,7 +33,7 @@ static NSDictionary *LC27DefaultProfileValues(NSInteger style) {
         case 2: // iOS 27
         default:
             return @{@"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @1.0,
-                     @"clockLengthEnabled": @YES, @"glassTransparency": @100.0, @"clockColor": @0, @"glassEffect": @YES,
+                     @"clockLengthEnabled": @NO, @"glassTransparency": @100.0, @"clockColor": @0, @"glassEffect": @YES,
                      @"timeOffsetY": @0.0, @"dateOffsetY": @0.0};
     }
 }
@@ -73,7 +73,7 @@ static NSDictionary *LC27ReadPreferences(void) {
         if ([profiles[@"2"][@"timeOffsetY"] floatValue] == -30.0) profiles[@"2"][@"timeOffsetY"] = @0.0;
         if ([profiles[@"2"][@"dateOffsetY"] floatValue] == 87.0) profiles[@"2"][@"dateOffsetY"] = @0.0;
         if (!profiles[@"1"][@"clockLengthEnabled"]) profiles[@"1"][@"clockLengthEnabled"] = @NO;
-        if (!profiles[@"2"][@"clockLengthEnabled"]) profiles[@"2"][@"clockLengthEnabled"] = @YES;
+        if (!profiles[@"2"][@"clockLengthEnabled"]) profiles[@"2"][@"clockLengthEnabled"] = @NO;
         prefs[@"profiles"] = profiles;
         prefs[@"profileSchemaVersion"] = @5;
         NSInteger oldStyle = [prefs[@"clockStyle"] integerValue];
@@ -191,17 +191,45 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
 - (void)buildClockPreview {
     CGFloat width = CGRectGetWidth(self.table.bounds);
     if (width < 1.0) width = [UIScreen mainScreen].bounds.size.width;
-    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 164)];
-    header.backgroundColor = [UIColor colorWithWhite:0.10 alpha:1.0];
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 178)];
+    header.backgroundColor = [UIColor colorWithRed:0.025 green:0.055 blue:0.13 alpha:1.0];
+    header.clipsToBounds = YES;
+
+    CAGradientLayer *wallpaper = [CAGradientLayer layer];
+    wallpaper.frame = header.bounds;
+    wallpaper.startPoint = CGPointMake(0.0, 0.0);
+    wallpaper.endPoint = CGPointMake(1.0, 1.0);
+    wallpaper.colors = @[
+        (id)[UIColor colorWithRed:0.035 green:0.10 blue:0.24 alpha:1.0].CGColor,
+        (id)[UIColor colorWithRed:0.10 green:0.16 blue:0.34 alpha:1.0].CGColor,
+        (id)[UIColor colorWithRed:0.025 green:0.12 blue:0.22 alpha:1.0].CGColor
+    ];
+    [header.layer addSublayer:wallpaper];
+
+    NSArray *orbSpecs = @[
+        @{@"frame": [NSValue valueWithCGRect:CGRectMake(-42, 38, 150, 150)], @"color": [UIColor colorWithRed:0.16 green:0.55 blue:1.0 alpha:0.34]},
+        @{@"frame": [NSValue valueWithCGRect:CGRectMake(width - 112, -58, 172, 172)], @"color": [UIColor colorWithRed:0.42 green:0.30 blue:1.0 alpha:0.30]},
+        @{@"frame": [NSValue valueWithCGRect:CGRectMake(width * 0.42, 92, 116, 116)], @"color": [UIColor colorWithRed:0.08 green:0.78 blue:0.92 alpha:0.20]}
+    ];
+    for (NSDictionary *spec in orbSpecs) {
+        UIView *orb = [[UIView alloc] initWithFrame:[spec[@"frame"] CGRectValue]];
+        orb.backgroundColor = spec[@"color"];
+        orb.layer.cornerRadius = CGRectGetWidth(orb.bounds) * 0.5;
+        orb.layer.shadowColor = [spec[@"color"] CGColor];
+        orb.layer.shadowOpacity = 0.9;
+        orb.layer.shadowRadius = 34.0;
+        orb.layer.shadowOffset = CGSizeZero;
+        [header addSubview:orb];
+    }
 
     UILabel *caption = [[UILabel alloc] initWithFrame:CGRectMake(16, 10, width - 32, 18)];
-    caption.text = @"4S67Clock • LIVE PREVIEW";
-    caption.textColor = [UIColor colorWithWhite:0.72 alpha:1.0];
-    caption.font = LC27SystemFont(11.0, 0.25);
+    caption.text = @"LOCK SCREEN • LIVE PREVIEW";
+    caption.textColor = [UIColor colorWithWhite:1.0 alpha:0.68];
+    caption.font = LC27SystemFont(10.0, 0.35);
     caption.textAlignment = NSTextAlignmentCenter;
     [header addSubview:caption];
 
-    self.previewDateLabel = [[UILabel alloc] initWithFrame:CGRectMake(12, 38, width - 24, 24)];
+    self.previewDateLabel = [[UILabel alloc] initWithFrame:CGRectMake(12, 42, width - 24, 22)];
     self.previewDateLabel.text = @"";
     self.previewDateLabel.textAlignment = NSTextAlignmentCenter;
     self.previewDateLabel.adjustsFontSizeToFitWidth = YES;
@@ -209,7 +237,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     self.previewDateLabel.font = LC27SystemFont(16.0, 0.15);
     [header addSubview:self.previewDateLabel];
 
-    self.previewTimeLabel = [[UILabel alloc] initWithFrame:CGRectMake(8, 58, width - 16, 92)];
+    self.previewTimeLabel = [[UILabel alloc] initWithFrame:CGRectMake(8, 66, width - 16, 104)];
     self.previewTimeLabel.text = @"9:41";
     self.previewTimeLabel.textAlignment = NSTextAlignmentCenter;
     self.previewTimeLabel.adjustsFontSizeToFitWidth = YES;
@@ -296,10 +324,10 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
         ? 1.0 + ((MIN(4.0, MAX(1.0, height)) - 1.0) * 0.10) : 1.0;
     self.previewTimeLabel.transform = CGAffineTransformMakeScale(1.0, previewVerticalScale);
     CGRect previewTimeFrame = self.previewTimeLabel.frame;
-    previewTimeFrame.origin.y = 58.0 + (timeOffset * 0.12);
+    previewTimeFrame.origin.y = 66.0 + (timeOffset * 0.12);
     self.previewTimeLabel.frame = previewTimeFrame;
     CGRect previewDateFrame = self.previewDateLabel.frame;
-    previewDateFrame.origin.y = 34.0 + (dateOffset * 0.12);
+    previewDateFrame.origin.y = 42.0 + (dateOffset * 0.12);
     self.previewDateLabel.frame = previewDateFrame;
     self.previewTimeLabel.textColor = [color colorWithAlphaComponent:MIN(1.0, MAX(0.05, alpha))];
     self.previewDateLabel.textColor = [color colorWithAlphaComponent:MIN(1.0, MAX(0.05, alpha + 0.18))];
@@ -310,7 +338,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     self.previewTimeLabel.shadowColor = (glass && style == 2) ? [[UIColor whiteColor] colorWithAlphaComponent:0.62] : nil;
     self.previewTimeLabel.shadowOffset = (glass && style == 2) ? CGSizeMake(0.0, -1.0) : CGSizeZero;
     self.previewTimeLabel.layer.compositingFilter = nil;
-    self.previewDateLabel.frame = CGRectMake(12, 34.0 + (dateOffset * 0.12), CGRectGetWidth(self.clockPreview.bounds) - 24, 24);
+    self.previewDateLabel.frame = CGRectMake(12, 42.0 + (dateOffset * 0.12), CGRectGetWidth(self.clockPreview.bounds) - 24, 22);
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -325,8 +353,8 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     if (fabs(frame.size.width - width) > 1.0) {
         frame.size.width = width;
         self.clockPreview.frame = frame;
-        self.previewDateLabel.frame = CGRectMake(12, 34, width - 24, 24);
-        self.previewTimeLabel.frame = CGRectMake(8, 58, width - 16, 92);
+        self.previewDateLabel.frame = CGRectMake(12, 42, width - 24, 22);
+        self.previewTimeLabel.frame = CGRectMake(8, 66, width - 16, 104);
         self.table.tableHeaderView = self.clockPreview;
         [self updatePreview];
     }

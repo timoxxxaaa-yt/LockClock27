@@ -201,10 +201,15 @@ static BOOL LSCanReplaceNativeSlider(UIView *sourceView) {
 
 static BOOL LSContainsVisiblePasscodeView(UIView *root) {
     if (!root) return NO;
+    BOOL visible = !root.hidden && root.alpha > 0.01 && root.window != nil;
+    NSString *className = NSStringFromClass([root class]);
+    BOOL passcodeClass = [className rangeOfString:@"Passcode" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+                         [className rangeOfString:@"PIN" options:NSCaseInsensitiveSearch].location != NSNotFound;
     Class keypadClass = NSClassFromString(@"SBUIPasscodeLockViewWithKeypad");
-    if (keypadClass && [root isKindOfClass:keypadClass]) {
-        return !root.hidden && root.alpha > 0.01 && root.window != nil;
-    }
+    Class legacyPasscodeClass = NSClassFromString(@"SBLockScreenPasscodeView");
+    if (visible && ((keypadClass && [root isKindOfClass:keypadClass]) ||
+                    (legacyPasscodeClass && [root isKindOfClass:legacyPasscodeClass]) ||
+                    passcodeClass)) return YES;
     for (UIView *subview in [root.subviews copy]) {
         if (LSContainsVisiblePasscodeView(subview)) return YES;
     }
@@ -320,6 +325,8 @@ static void LSSetPasscodeVisible(BOOL visible) {
     if (visible) {
         gPasscodeVisible = YES;
         LSSetOverlaysHidden(YES);
+        // A passcode request must keep SpringBoard's real lock-screen and keypad UI visible.
+        LSHideLockScreenSystemUI(NO);
         LSSetNativeSliderSuppressed(gNativeGlintyView, NO);
         LSSetNativeSliderSuppressed(gNativeSliderView, NO);
         return;
@@ -342,6 +349,7 @@ static void LSSetPasscodeVisible(BOOL visible) {
         }
         gPasscodeVisible = NO;
         if (LSIsLockedNow() && !gCameraVisible && !gUnlocking) {
+            LSHideLockScreenSystemUI(NO);
             gBootEnsureAttempts = 0;
             LSQueueBootEnsure();
         }
@@ -557,13 +565,29 @@ static void LSQueueBootEnsure(void) {
 - (void)viewWillDisappear:(BOOL)animated {
     %orig;
     gLockVC = (SBLockScreenViewController *)self;
-    if (!gPasscodeVisible) LSHideLockScreenSystemUI(YES);
     LSSetOverlaysHidden(YES);
+    // Passcode presentation can trigger this transition before the keypad is attached.
+    // Delay hiding the lock screen and inspect the actual visible view hierarchy first.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        BOOL passcodeVisible = NO;
+        for (UIWindow *window in [UIApplication sharedApplication].windows) {
+            if (LSContainsVisiblePasscodeView(window)) { passcodeVisible = YES; break; }
+        }
+        if (passcodeVisible) LSSetPasscodeVisible(YES);
+        else if (!gPasscodeVisible) LSHideLockScreenSystemUI(YES);
+    });
 }
 - (void)viewDidDisappear:(BOOL)animated {
     %orig;
-    if (!gPasscodeVisible) LSHideLockScreenSystemUI(YES);
     LSSetOverlaysHidden(YES);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        BOOL passcodeVisible = NO;
+        for (UIWindow *window in [UIApplication sharedApplication].windows) {
+            if (LSContainsVisiblePasscodeView(window)) { passcodeVisible = YES; break; }
+        }
+        if (passcodeVisible) LSSetPasscodeVisible(YES);
+        else if (!gPasscodeVisible) LSHideLockScreenSystemUI(YES);
+    });
 }
 - (void)viewWillAppear:(BOOL)animated {
     %orig;
@@ -622,6 +646,23 @@ static void LSQueueBootEnsure(void) {
 - (void)didMoveToWindow {
     %orig;
     LSSetPasscodeVisible(self.window != nil && !self.hidden);
+}
+- (void)willMoveToWindow:(UIWindow *)newWindow {
+    %orig;
+    if (newWindow == nil) LSSetPasscodeVisible(NO);
+}
+%end
+%end
+
+%group LS18LegacyPasscodeHooks
+%hook SBLockScreenPasscodeView
+- (void)layoutSubviews {
+    %orig;
+    LSSetPasscodeVisible(self.window != nil && !self.hidden && self.alpha > 0.01);
+}
+- (void)didMoveToWindow {
+    %orig;
+    LSSetPasscodeVisible(self.window != nil && !self.hidden && self.alpha > 0.01);
 }
 - (void)willMoveToWindow:(UIWindow *)newWindow {
     %orig;
@@ -792,6 +833,7 @@ void LS18LockScreenDidLayout(UIView *lockView) {
         // Do not treat the generic passcode container as an active passcode screen.
         // The keypad hook below detects the actual passcode-entry UI.
         if (NSClassFromString(@"SBUIPasscodeLockViewWithKeypad")) %init(LS18KeypadPasscodeHooks);
+        if (NSClassFromString(@"SBLockScreenPasscodeView")) %init(LS18LegacyPasscodeHooks);
         [[NSNotificationCenter defaultCenter] addObserverForName:@"com.apple.springboard.lockcomplete"
                                                           object:nil
                                                            queue:[NSOperationQueue mainQueue]

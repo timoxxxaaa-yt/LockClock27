@@ -69,7 +69,7 @@ static NSDictionary *LCDefaultProfileValues(NSInteger style) {
         default:
             return @{
                 @"clockSize": @1.0, @"clockHeight": @1.0, @"fontWeight": @1.0,
-                @"clockLengthEnabled": @YES, @"glassTransparency": @100.0, @"clockColor": @0, @"glassEffect": @YES,
+                @"clockLengthEnabled": @NO, @"glassTransparency": @100.0, @"clockColor": @0, @"glassEffect": @YES,
                 @"timeOffsetY": @0.0, @"dateOffsetY": @0.0
             };
     }
@@ -115,7 +115,7 @@ static void LoadPreferences(void) {
         if ([ios27[@"timeOffsetY"] floatValue] == -30.0) ios27[@"timeOffsetY"] = @0.0;
         if ([ios27[@"dateOffsetY"] floatValue] == 87.0) ios27[@"dateOffsetY"] = @0.0;
         if (!ios16[@"clockLengthEnabled"]) ios16[@"clockLengthEnabled"] = @NO;
-        if (!ios27[@"clockLengthEnabled"]) ios27[@"clockLengthEnabled"] = @YES;
+        if (!ios27[@"clockLengthEnabled"]) ios27[@"clockLengthEnabled"] = @NO;
         migrated[@"0"] = ios10;
         migrated[@"1"] = ios16;
         migrated[@"2"] = ios27;
@@ -416,7 +416,16 @@ static void LCRestoreOriginalViewState(UIView *view) {
     timeView.center = CGPointMake(CGRectGetMidX(self.bounds), originalTimeY + kTimeOffsetY);
     if (dateView) {
         dateView.transform = CGAffineTransformIdentity;
-        dateView.center = CGPointMake(CGRectGetMidX(self.bounds), originalDateY + kDateOffsetY);
+        if (kClockStyle == 2) {
+            // iOS 27 places its compact date line above the clock.
+            // Anchor it to the clock's actual frame instead of the legacy iOS 9 date position.
+            CGRect clockFrame = timeView.frame;
+            CGFloat dateHeight = MAX(16.0, CGRectGetHeight(dateView.bounds));
+            CGFloat dateCenterY = CGRectGetMinY(clockFrame) - (dateHeight * 0.5) - 5.0;
+            dateView.center = CGPointMake(CGRectGetMidX(self.bounds), dateCenterY + kDateOffsetY);
+        } else {
+            dateView.center = CGPointMake(CGRectGetMidX(self.bounds), originalDateY + kDateOffsetY);
+        }
     }
 
     LS18DateViewDidLayout(self);
