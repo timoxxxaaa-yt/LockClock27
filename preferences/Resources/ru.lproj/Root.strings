@@ -1,9 +1,9 @@
-"4S67Clock • Clock appearance" = "4S67Clock • Внешний вид часов";
+"LockClock27 • Clock appearance" = "4S67Clock • Внешний вид часов";
 "Live preview is shown above. Changes update the preview before you respring." = "Предпросмотр находится выше. Изменения отображаются до перезапуска SpringBoard.";
 "Enable LockClock" = "Включить LockClock";
 "Clock profile" = "Профиль часов";
 "Clock geometry" = "Геометрия часов";
-"Default values follow the 4S67Clock reference. Size changes the numeral font; height uses a restrained vertical adjustment to preserve its shape." = "Стартовые значения подобраны по референсу 4S67Clock. Размер меняет шрифт цифр, высота корректирует их положение без растяжения.";
+"Default values are tuned for the LockClock27 clock design. Size changes the numeral font; height uses a restrained vertical adjustment to preserve its shape." = "Стартовые значения подобраны для оформления LockClock27. Размер меняет шрифт цифр, высота корректирует их положение без растяжения.";
 "Clock size" = "Размер часов";
 "Clock height" = "Высота часов";
 "Font weight" = "Толщина шрифта";
@@ -24,7 +24,7 @@
 "Cyan" = "Бирюзовый";
 "Pink" = "Розовый";
 "Lock Screen elements" = "Элементы экрана блокировки";
-"LockScreen18 controls the lower lock-screen interface independently of the clock profiles." = "LockScreen18 отдельно управляет нижними элементами экрана блокировки и не зависит от профилей часов.";
-"Enable LockScreen18" = "Включить LockScreen18";
+"LS10 controls the lower lock-screen interface independently of the clock profiles." = "LS10 отдельно управляет нижними элементами экрана блокировки и не зависит от профилей часов.";
+"Enable LS10" = "Включить LS10";
 
 "iOS 10" = "iOS 10";

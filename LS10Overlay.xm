@@ -472,7 +472,7 @@ static void LSQueueBootEnsure(void) {
     });
 }
 
-%group LS18GlintyHooks
+%group LS10GlintyHooks
 %hook _UIGlintyStringView
 - (void)layoutSubviews {
     %orig;
@@ -487,7 +487,7 @@ static void LSQueueBootEnsure(void) {
 %end
 %end
 
-%group LS18SliderHooks
+%group LS10SliderHooks
 %hook SBLockScreenSliderView
 - (void)layoutSubviews {
     %orig;
@@ -502,7 +502,7 @@ static void LSQueueBootEnsure(void) {
 %end
 %end
 
-%group LS18DateAndLockScreenHooks
+%group LS10DateAndLockScreenHooks
 
 %hook SBFLockScreenDateView
 - (void)layoutSubviews {
@@ -610,7 +610,7 @@ static void LSQueueBootEnsure(void) {
 %end
 %end
 
-%group LS18CameraHooks
+%group LS10CameraHooks
 %hook SBLockScreenCameraController
 - (void)viewWillAppear:(BOOL)animated {
     %orig;
@@ -637,7 +637,7 @@ static void LSQueueBootEnsure(void) {
 %end
 %end
 
-%group LS18KeypadPasscodeHooks
+%group LS10KeypadPasscodeHooks
 %hook SBUIPasscodeLockViewWithKeypad
 - (void)layoutSubviews {
     %orig;
@@ -654,7 +654,7 @@ static void LSQueueBootEnsure(void) {
 %end
 %end
 
-%group LS18LegacyPasscodeHooks
+%group LS10LegacyPasscodeHooks
 %hook SBLockScreenPasscodeView
 - (void)layoutSubviews {
     %orig;
@@ -671,7 +671,7 @@ static void LSQueueBootEnsure(void) {
 %end
 %end
 
-%group LS18SpringBoardHooks
+%group LS10SpringBoardHooks
 %hook SpringBoard
 - (void)_menuButtonDown:(id)arg1 {
     if (!gOverlayEnabled) { %orig; return; }
@@ -783,7 +783,7 @@ static void LSQueueBootEnsure(void) {
 %end
 
 
-void LS18SetEnabled(BOOL enabled) {
+void LS10SetEnabled(BOOL enabled) {
     BOOL changed = (gOverlayEnabled != enabled);
     gOverlayEnabled = enabled;
     if (!enabled) {
@@ -797,7 +797,7 @@ void LS18SetEnabled(BOOL enabled) {
     }
 }
 
-void LS18DateViewDidLayout(UIView *dateView) {
+void LS10DateViewDidLayout(UIView *dateView) {
     if (!dateView) return;
     gDateView = dateView;
     if (!gOverlayEnabled || !LSIsLockedNow() || gUnlocking || gCameraVisible || gPasscodeVisible) {
@@ -809,7 +809,7 @@ void LS18DateViewDidLayout(UIView *dateView) {
     LSRepositionBattery(gLockVC ? gLockVC.view : container, dateView);
 }
 
-void LS18LockScreenDidLayout(UIView *lockView) {
+void LS10LockScreenDidLayout(UIView *lockView) {
     if (!gOverlayEnabled || !lockView) {
         LSSetOverlaysHidden(YES);
         return;
@@ -825,15 +825,15 @@ void LS18LockScreenDidLayout(UIView *lockView) {
 
 %ctor {
     @autoreleasepool {
-        %init(LS18DateAndLockScreenHooks);
-        %init(LS18SpringBoardHooks);
-        if (NSClassFromString(@"_UIGlintyStringView")) %init(LS18GlintyHooks);
-        if (NSClassFromString(@"SBLockScreenSliderView")) %init(LS18SliderHooks);
-        if (NSClassFromString(@"SBLockScreenCameraController")) %init(LS18CameraHooks);
+        %init(LS10DateAndLockScreenHooks);
+        %init(LS10SpringBoardHooks);
+        if (NSClassFromString(@"_UIGlintyStringView")) %init(LS10GlintyHooks);
+        if (NSClassFromString(@"SBLockScreenSliderView")) %init(LS10SliderHooks);
+        if (NSClassFromString(@"SBLockScreenCameraController")) %init(LS10CameraHooks);
         // Do not treat the generic passcode container as an active passcode screen.
         // The keypad hook below detects the actual passcode-entry UI.
-        if (NSClassFromString(@"SBUIPasscodeLockViewWithKeypad")) %init(LS18KeypadPasscodeHooks);
-        if (NSClassFromString(@"SBLockScreenPasscodeView")) %init(LS18LegacyPasscodeHooks);
+        if (NSClassFromString(@"SBUIPasscodeLockViewWithKeypad")) %init(LS10KeypadPasscodeHooks);
+        if (NSClassFromString(@"SBLockScreenPasscodeView")) %init(LS10LegacyPasscodeHooks);
         [[NSNotificationCenter defaultCenter] addObserverForName:@"com.apple.springboard.lockcomplete"
                                                           object:nil
                                                            queue:[NSOperationQueue mainQueue]

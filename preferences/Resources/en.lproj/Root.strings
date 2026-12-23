@@ -1,9 +1,9 @@
-"4S67Clock • Clock appearance" = "4S67Clock • Clock appearance";
+"LockClock27 • Clock appearance" = "LockClock27 • Clock appearance";
 "Live preview is shown above. Changes update the preview before you respring." = "Live preview is shown above. Changes update the preview before you respring.";
 "Enable LockClock" = "Enable LockClock";
 "Clock profile" = "Clock profile";
 "Clock geometry" = "Clock geometry";
-"Default values follow the 4S67Clock reference. Size changes the numeral font; height uses a restrained vertical adjustment to preserve its shape." = "Default values follow the 4S67Clock reference. Size changes the numeral font; height uses a restrained vertical adjustment to preserve its shape.";
+"Default values are tuned for the LockClock27 clock design. Size changes the numeral font; height uses a restrained vertical adjustment to preserve its shape." = "Default values are tuned for the LockClock27 clock design. Size changes the numeral font; height uses a restrained vertical adjustment to preserve its shape.";
 "Clock size" = "Clock size";
 "Clock height" = "Clock height";
 "Font weight" = "Font weight";
@@ -24,7 +24,7 @@
 "Cyan" = "Cyan";
 "Pink" = "Pink";
 "Lock Screen elements" = "Lock Screen elements";
-"LockScreen18 controls the lower lock-screen interface independently of the clock profiles." = "LockScreen18 controls the lower lock-screen interface independently of the clock profiles.";
-"Enable LockScreen18" = "Enable LockScreen18";
+"LS10 controls the lower lock-screen interface independently of the clock profiles." = "LS10 controls the lower lock-screen interface independently of the clock profiles.";
+"Enable LS10" = "Enable LS10";
 
 "iOS 10" = "iOS 10";

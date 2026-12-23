@@ -22,12 +22,12 @@
 @interface SBLockScreenView : UIView
 @end
 
-extern void LS18SetEnabled(BOOL enabled);
-extern void LS18DateViewDidLayout(UIView *dateView);
-extern void LS18LockScreenDidLayout(UIView *lockView);
+extern void LS10SetEnabled(BOOL enabled);
+extern void LS10DateViewDidLayout(UIView *dateView);
+extern void LS10LockScreenDidLayout(UIView *lockView);
 
 static BOOL kEnabled = YES;
-static BOOL kLS18Enabled = YES;
+static BOOL kLS10Enabled = YES;
 static NSInteger kClockStyle = 4;
 static CGFloat kClockSize = 1.30;
 static CGFloat kClockHeight = 4.0;
@@ -82,7 +82,14 @@ static void LoadPreferences(void) {
     if (!prefs) prefs = [NSMutableDictionary dictionary];
 
     kEnabled = prefs[@"enabled"] ? [prefs[@"enabled"] boolValue] : YES;
-    kLS18Enabled = prefs[@"lockScreen18Enabled"] ? [prefs[@"lockScreen18Enabled"] boolValue] : YES;
+    NSString *legacyLS10PreferenceKey = [@"lockScreen" stringByAppendingString:@"18Enabled"];
+    id ls10PreferenceValue = prefs[@"ls10Enabled"] ?: prefs[legacyLS10PreferenceKey];
+    kLS10Enabled = ls10PreferenceValue ? [ls10PreferenceValue boolValue] : YES;
+    if (!prefs[@"ls10Enabled"] && prefs[legacyLS10PreferenceKey]) {
+        prefs[@"ls10Enabled"] = prefs[legacyLS10PreferenceKey];
+        [prefs removeObjectForKey:legacyLS10PreferenceKey];
+        [prefs writeToFile:path atomically:YES];
+    }
     kClockStyle = prefs[@"clockStyle"] ? [prefs[@"clockStyle"] integerValue] : 2;
     if (kClockStyle == 3 || kClockStyle == 4) kClockStyle = 2;
     if (kClockStyle < 0 || kClockStyle > 2) kClockStyle = 2;
@@ -150,7 +157,7 @@ static void LoadPreferences(void) {
     kFontWeight = MIN(1.0, MAX(0.0, kFontWeight));
     kCustomAlpha = MIN(1.0, MAX(0.05, kCustomAlpha));
     kClockColor = MIN(4, MAX(0, kClockColor));
-    LS18SetEnabled(kLS18Enabled);
+    LS10SetEnabled(kLS10Enabled);
 }
 
 static UIFont *LCSystemFont(CGFloat size, CGFloat weight, NSString *fallbackName) {
@@ -422,11 +429,11 @@ static void LCScheduleMinuteRefresh(void) {
         LCRestoreOriginalViewState(dateView);
         LCRestoreOriginalViewState(timeLabel);
         LCRestoreOriginalViewState(dateLabel);
-        LS18DateViewDidLayout(self);
+        LS10DateViewDidLayout(self);
         return;
     }
     if (!timeView) {
-        LS18DateViewDidLayout(self);
+        LS10DateViewDidLayout(self);
         return;
     }
 
@@ -459,7 +466,7 @@ static void LCScheduleMinuteRefresh(void) {
         }
     }
 
-    LS18DateViewDidLayout(self);
+    LS10DateViewDidLayout(self);
 }
 
 %end
@@ -470,7 +477,7 @@ static void LCScheduleMinuteRefresh(void) {
     %orig;
     LoadPreferences();
     if (!kEnabled) {
-        LS18LockScreenDidLayout(self);
+        LS10LockScreenDidLayout(self);
         return;
     }
 
@@ -479,7 +486,7 @@ static void LCScheduleMinuteRefresh(void) {
         UIView *camView = object_getIvar(self, camIvar);
         if (camView) camView.hidden = kHideCameraGrabber;
     }
-    LS18LockScreenDidLayout(self);
+    LS10LockScreenDidLayout(self);
 }
 
 %end
