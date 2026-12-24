@@ -22,11 +22,16 @@
 @interface SBLockScreenView : UIView
 @end
 
+@interface UIView (LCClockTextFitting)
+- (void)setNumberOfLines:(NSInteger)numberOfLines;
+- (void)setAdjustsFontSizeToFitWidth:(BOOL)adjusts;
+- (void)setMinimumScaleFactor:(CGFloat)scale;
+- (void)setLineBreakMode:(NSLineBreakMode)lineBreakMode;
+@end
+
 // LS10Overlay.xm owns the legacy lock-screen implementation. Route callbacks
 // and preference changes to that implementation instead of local no-op stubs.
 extern void LS10SetEnabled(BOOL enabled);
-extern void LS10DateViewDidLayout(UIView *dateView);
-extern void LS10LockScreenDidLayout(UIView *lockView);
 
 static BOOL kEnabled = YES;
 static BOOL kLS10Enabled = YES;
@@ -331,11 +336,20 @@ static UILabel *LCFindInnerLabel(UIView *view) {
     return nil;
 }
 
+static void LCConfigureTimeTextFit(UIView *view) {
+    if (!view) return;
+    if ([view respondsToSelector:@selector(setNumberOfLines:)]) [(id)view setNumberOfLines:1];
+    if ([view respondsToSelector:@selector(setAdjustsFontSizeToFitWidth:)]) [(id)view setAdjustsFontSizeToFitWidth:YES];
+    if ([view respondsToSelector:@selector(setMinimumScaleFactor:)]) [(id)view setMinimumScaleFactor:0.68];
+    if ([view respondsToSelector:@selector(setLineBreakMode:)]) [(id)view setLineBreakMode:NSLineBreakByClipping];
+}
+
 static void LCCaptureOriginalViewState(UIView *view) {
     if (!view || objc_getAssociatedObject(view, &kLCOriginalViewStateKey)) return;
 
     NSMutableDictionary *state = [NSMutableDictionary dictionary];
     state[@"transform"] = [NSValue valueWithCGAffineTransform:view.transform];
+    state[@"center"] = [NSValue valueWithCGPoint:view.center];
     state[@"alpha"] = @(view.alpha);
     state[@"shadowOpacity"] = @(view.layer.shadowOpacity);
     state[@"shadowRadius"] = @(view.layer.shadowRadius);
@@ -360,6 +374,7 @@ static void LCRestoreOriginalViewState(UIView *view) {
     if (!state) return;
 
     view.transform = [state[@"transform"] CGAffineTransformValue];
+    if ([state[@"center"] isKindOfClass:[NSValue class]]) view.center = [state[@"center"] CGPointValue];
     view.alpha = [state[@"alpha"] floatValue];
     view.layer.shadowOpacity = [state[@"shadowOpacity"] floatValue];
     view.layer.shadowRadius = [state[@"shadowRadius"] floatValue];
@@ -391,12 +406,12 @@ static void LCRestoreOriginalViewState(UIView *view) {
 - (void)layoutSubviews {
     %orig;
     activeDateView = self;
-    LoadPreferences();
 
     // iOS 9 renders the lock-screen clock with _UILegibilityLabel instances.
     // Prefer those live labels, then fall back to the ordinary UILabel ivars.
     UIView *timeView = LCViewForIvarNames(self, @[@"_legibilityTimeLabel", @"_timeLabel"]);
-    UIView *dateView = LCViewForIvarNames(self, @[@"_legibilityDateLabel", @"_dateLabel"]);
+    // iOS 9 stores the date in SBFLockScreenDateSubtitleView, not _dateLabel.
+    UIView *dateView = LCViewForIvarNames(self, @[@"_legibilityDateLabel", @"_dateSubtitleView", @"_dateLabel"]);
 
     UILabel *timeLabel = LCFindInnerLabel(timeView);
     UILabel *dateLabel = LCFindInnerLabel(dateView);
@@ -415,11 +430,9 @@ static void LCRestoreOriginalViewState(UIView *view) {
         LCRestoreOriginalViewState(dateView);
         LCRestoreOriginalViewState(timeLabel);
         LCRestoreOriginalViewState(dateLabel);
-        LS10DateViewDidLayout(self);
         return;
     }
     if (!timeView) {
-        LS10DateViewDidLayout(self);
         return;
     }
 
@@ -429,7 +442,9 @@ static void LCRestoreOriginalViewState(UIView *view) {
     LCCaptureOriginalViewState(dateLabel);
     ApplyClockVisualStyle(timeView, dateView, timeLabel, dateLabel);
 
-    CGFloat originalTimeY = timeView.center.y;
+    NSDictionary *originalTimeState = objc_getAssociatedObject(timeView, &kLCOriginalViewStateKey);
+    CGFloat originalTimeY = [originalTimeState[@"center"] isKindOfClass:[NSValue class]]
+        ? [originalTimeState[@"center"] CGPointValue].y : timeView.center.y;
     CGFloat effectiveTimeOffset = kTimeOffsetY;
     CGFloat effectiveDateOffset = kDateOffsetY;
 
@@ -448,12 +463,10 @@ static void LCRestoreOriginalViewState(UIView *view) {
 
     // On the 320-point iPod display, shrink long time strings instead of
     // clipping the last digit (for example, rendering "19:1" instead of "19:01").
-    if (timeLabel) {
-        timeLabel.numberOfLines = 1;
-        timeLabel.adjustsFontSizeToFitWidth = YES;
-        timeLabel.minimumScaleFactor = 0.68;
-        timeLabel.lineBreakMode = NSLineBreakByClipping;
-    }
+    // The iOS 9 clock is often SBUILegibilityLabel rather than UILabel.
+    // Configure the actual private text view as well as a nested UILabel.
+    LCConfigureTimeTextFit(timeView);
+    if (timeLabel && timeLabel != timeView) LCConfigureTimeTextFit(timeLabel);
 
     if (dateView) {
         dateView.transform = CGAffineTransformIdentity;
@@ -463,12 +476,13 @@ static void LCRestoreOriginalViewState(UIView *view) {
             CGFloat dateY = CGRectGetMinY(timeRect) - (CGRectGetHeight(dateView.bounds) * 0.5) - 7.0;
             dateView.center = CGPointMake(CGRectGetMidX(self.bounds), dateY + effectiveDateOffset);
         } else {
-            CGFloat originalDateY = dateView.center.y;
+            NSDictionary *originalDateState = objc_getAssociatedObject(dateView, &kLCOriginalViewStateKey);
+            CGFloat originalDateY = [originalDateState[@"center"] isKindOfClass:[NSValue class]]
+                ? [originalDateState[@"center"] CGPointValue].y : dateView.center.y;
             dateView.center = CGPointMake(CGRectGetMidX(self.bounds), originalDateY + kDateOffsetY);
         }
     }
 
-    LS10DateViewDidLayout(self);
 }
 
 %end
@@ -477,9 +491,7 @@ static void LCRestoreOriginalViewState(UIView *view) {
 
 - (void)layoutSubviews {
     %orig;
-    LoadPreferences();
     if (!kEnabled) {
-        LS10LockScreenDidLayout(self);
         return;
     }
 
@@ -488,7 +500,6 @@ static void LCRestoreOriginalViewState(UIView *view) {
         UIView *camView = object_getIvar(self, camIvar);
         if (camView) camView.hidden = kHideCameraGrabber;
     }
-    LS10LockScreenDidLayout(self);
 }
 
 %end
