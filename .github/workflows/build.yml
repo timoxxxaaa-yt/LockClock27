@@ -98,7 +98,7 @@ jobs:
           ls -lh "$DEB"
           dpkg-deb --info "$DEB"
           test "$(dpkg-deb -f "$DEB" Package)" = "com.timoxxxaaa.lockclock27"
-          test "$(dpkg-deb -f "$DEB" Version)" = "1.5.8"
+          test "$(dpkg-deb -f "$DEB" Version)" = "1.5.9"
           test "$(dpkg-deb -f "$DEB" Architecture)" = "iphoneos-arm"
 
       - name: Upload DEB artifact
@@ -160,4 +160,4 @@ jobs:
           publish_branch: gh-pages
           publish_dir: ./apt-repo
           force_orphan: false
-          commit_message: "Publish LockClock27 test package 1.5.8 (${{ github.sha }})"
+          commit_message: "Publish LockClock27 test package 1.5.9 (${{ github.sha }})"

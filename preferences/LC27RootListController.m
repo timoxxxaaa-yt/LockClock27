@@ -346,28 +346,6 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     self.previewTimeLabel.shadowOffset = (glass && style == 2) ? CGSizeMake(0.0, -1.0) : CGSizeZero;
     self.previewTimeLabel.layer.compositingFilter = nil;
     self.previewDateLabel.frame = CGRectMake(12, 42.0 + (dateOffset * 0.12), CGRectGetWidth(self.clockPreview.bounds) - 24, 22);
-
-    if (style == 1 || style == 2) {
-        // Mirror the compact inline layout used by both modern profiles.
-        self.previewTimeLabel.font = LC27SystemFont(18.0 * MIN(1.8, MAX(0.8, size)), fontWeight);
-        self.previewDateLabel.font = LC27SystemFont(16.0, 0.0);
-        self.previewTimeLabel.transform = CGAffineTransformIdentity;
-        CGSize timeSize = [self.previewTimeLabel.text sizeWithAttributes:@{NSFontAttributeName: self.previewTimeLabel.font}];
-        CGSize dateSize = [self.previewDateLabel.text sizeWithAttributes:@{NSFontAttributeName: self.previewDateLabel.font}];
-        CGFloat timeWidth = ceil(timeSize.width) + 2.0;
-        CGFloat dateWidth = ceil(dateSize.width) + 2.0;
-        CGFloat gap = 7.0;
-        CGFloat totalWidth = timeWidth + gap + dateWidth;
-        CGFloat left = (CGRectGetWidth(self.clockPreview.bounds) - totalWidth) * 0.5;
-        CGFloat rowY = 42.0 + ((timeOffset + dateOffset) * 0.06);
-        self.previewTimeLabel.textAlignment = NSTextAlignmentCenter;
-        self.previewDateLabel.textAlignment = NSTextAlignmentCenter;
-        self.previewTimeLabel.frame = CGRectMake(left, rowY, timeWidth, 22.0);
-        self.previewDateLabel.frame = CGRectMake(left + timeWidth + gap, rowY, dateWidth, 22.0);
-    } else {
-        self.previewTimeLabel.textAlignment = NSTextAlignmentCenter;
-        self.previewDateLabel.textAlignment = NSTextAlignmentCenter;
-    }
 }
 
 - (void)viewWillAppear:(BOOL)animated {
