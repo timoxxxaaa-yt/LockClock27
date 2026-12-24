@@ -154,6 +154,12 @@ jobs:
           assert "setTextAlignment:(NSTextAlignment)textAlignment" in tweak
           assert "LCApplyCenteredTextAlignment(timeView)" in tweak
           assert "LCApplyCenteredTextAlignment(dateRenderer)" in tweak
+          assert "LCExpandViewToLockScreenWidthAndCenter(dateRenderer, self)" in tweak
+          assert "LCExpandViewToLockScreenWidthAndCenter(dateView, self)" in tweak
+          home_hook = overlay.split("- (void)_menuButtonDown:(id)arg1 {", 1)[1].split("- (void)lockScreenViewControllerDidDismiss:", 1)[0]
+          assert "%orig;" in home_hook.split("if (!gPasscodeVisible", 1)[1]
+          assert "The custom unlock path above fully handles" not in home_hook
+          assert "LSSetOverlaysHidden(YES);" in overlay.split("- (void)_handleLockStateChanged", 1)[1].split("%end", 1)[0]
           assert "LS10PasscodeOverlayHooks" not in overlay
           assert "LS10PasscodeStyleViewHooks" not in overlay
 
@@ -180,7 +186,7 @@ jobs:
           ls -lh "$DEB"
           dpkg-deb --info "$DEB"
           test "$(dpkg-deb -f "$DEB" Package)" = "com.timoxxxaaa.lockclock27"
-          test "$(dpkg-deb -f "$DEB" Version)" = "1.6.14"
+          test "$(dpkg-deb -f "$DEB" Version)" = "1.6.15"
           test "$(dpkg-deb -f "$DEB" Architecture)" = "iphoneos-arm"
 
           # Verify the actual installed payload, not just package metadata.
@@ -287,4 +293,4 @@ jobs:
           publish_branch: gh-pages
           publish_dir: ./apt-repo
           force_orphan: false
-          commit_message: "Publish LockClock27 visible LockScreen18 GUI and centered clock 1.6.14 (${{ github.sha }})"
+          commit_message: "Publish LockClock27 original Home forwarding and centered date 1.6.15 (${{ github.sha }})"
