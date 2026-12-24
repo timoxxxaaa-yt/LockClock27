@@ -48,6 +48,10 @@ static CGFloat kDateOffsetY = 87.0;
 static BOOL kHideCameraGrabber = NO;
 static __weak SBFLockScreenDateView *activeDateView = nil;
 static char kLCOriginalViewStateKey;
+static char kLCAppliedDateKey;
+static NSString *gLCSystemDateCache = nil;
+static NSString *gLCShortDateCache = nil;
+static NSString *gLCDateCacheKey = nil;
 
 static UIColor *LCClockColor(void) {
     switch (kClockColor) {
@@ -226,7 +230,7 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
             break;
     }
 
-    timeView.layer.compositingFilter = nil;
+    timeView.layer.compositingFilter = (kClockStyle == 2 && kGlassEffect) ? @"plusL" : nil;
     timeView.layer.shadowOpacity = 0.0;
     timeView.layer.shadowRadius = 0.0;
     timeView.layer.shadowOffset = CGSizeZero;
@@ -245,6 +249,9 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
         }
     }
 
+    if (targetFont && [timeView respondsToSelector:@selector(setFont:)]) {
+        [(id)timeView setFont:targetFont];
+    }
     if (timeLabel) {
         if (targetFont) timeLabel.font = targetFont;
         if (!(kGlassEffect && kClockStyle == 2)) {
@@ -252,8 +259,6 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
             timeLabel.shadowOffset = CGSizeZero;
             timeLabel.layer.shadowOpacity = 0.0;
         }
-    } else if ([timeView respondsToSelector:@selector(setFont:)]) {
-        if (targetFont) [(id)timeView setFont:targetFont];
     }
     // Apply tint to both the backing legibility view and any nested UILabel.
     // On older SpringBoard builds the visible text can be rendered by the parent view.
@@ -270,38 +275,80 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
     }
 }
 
-static NSString *LCShortLocalizedDate(void) {
-    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
-    formatter.locale = [NSLocale currentLocale];
-    formatter.timeZone = [NSTimeZone localTimeZone];
-    formatter.dateFormat = @"EEE d MMM";
-    NSString *value = [formatter stringFromDate:[NSDate date]];
-    if (value.length) {
-        NSString *first = [[value substringToIndex:1] uppercaseString];
-        value = [first stringByAppendingString:[value substringFromIndex:1]];
+static NSString *LCDateCacheKeyForNow(NSDate *now) {
+    NSCalendar *calendar = [NSCalendar currentCalendar];
+    NSDateComponents *parts = [calendar components:(NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay)
+                                           fromDate:now];
+    NSString *localeID = [[NSLocale currentLocale] localeIdentifier] ?: @"";
+    NSString *zoneName = [[NSTimeZone localTimeZone] name] ?: @"";
+    return [NSString stringWithFormat:@"%ld-%ld-%ld|%@|%@",
+            (long)parts.year, (long)parts.month, (long)parts.day, localeID, zoneName];
+}
+
+static void LCUpdateFormattedDateCache(void) {
+    NSDate *now = [NSDate date];
+    NSString *key = LCDateCacheKeyForNow(now);
+    if ([gLCDateCacheKey isEqualToString:key] && gLCSystemDateCache && gLCShortDateCache) return;
+
+    NSDateFormatter *full = [[NSDateFormatter alloc] init];
+    full.locale = [NSLocale currentLocale];
+    full.timeZone = [NSTimeZone localTimeZone];
+    full.dateFormat = @"EEEE, d MMMM";
+    gLCSystemDateCache = [full stringFromDate:now] ?: @"";
+
+    NSDateFormatter *shortFormatter = [[NSDateFormatter alloc] init];
+    shortFormatter.locale = [NSLocale currentLocale];
+    shortFormatter.timeZone = [NSTimeZone localTimeZone];
+    shortFormatter.dateFormat = @"EEE d MMM";
+    NSString *shortValue = [shortFormatter stringFromDate:now] ?: @"";
+    if (shortValue.length) {
+        NSString *first = [[shortValue substringToIndex:1] uppercaseString];
+        shortValue = [first stringByAppendingString:[shortValue substringFromIndex:1]];
     }
-    return value ?: @"";
+    gLCShortDateCache = shortValue;
+    gLCDateCacheKey = key;
 }
 
-static void LCApplySystemDate(UIView *dateView, UILabel *dateLabel) {
-    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
-    formatter.locale = [NSLocale currentLocale];
-    formatter.timeZone = [NSTimeZone localTimeZone];
-    formatter.dateFormat = @"EEEE, d MMMM";
-    NSString *value = [formatter stringFromDate:[NSDate date]];
-    if (dateLabel) dateLabel.text = value;
-    else if ([dateView respondsToSelector:@selector(setString:)]) [(id)dateView setString:value];
+static UIView *LCFindDateTextRenderer(UIView *view) {
+    if (!view) return nil;
+    if ([view isKindOfClass:[UILabel class]]) return view;
+    if ([view respondsToSelector:@selector(string)] && [view respondsToSelector:@selector(setString:)]) return view;
+    if ([view respondsToSelector:@selector(text)] && [view respondsToSelector:@selector(setText:)]) return view;
+    for (UIView *subview in [view.subviews copy]) {
+        UIView *found = LCFindDateTextRenderer(subview);
+        if (found) return found;
+    }
+    return nil;
 }
 
-static void LCApplyShortDate(UIView *dateView, UILabel *dateLabel) {
-    NSString *shortDate = LCShortLocalizedDate();
-    if (dateLabel) {
-        dateLabel.text = shortDate;
+static void LCSetDateText(UIView *renderer, NSString *value) {
+    if (!renderer || !value) return;
+    if ([renderer isKindOfClass:[UILabel class]]) {
+        UILabel *label = (UILabel *)renderer;
+        if (![label.text isEqualToString:value]) label.text = value;
         return;
     }
-    if ([dateView respondsToSelector:@selector(setString:)]) {
-        [(id)dateView setString:shortDate];
+    if ([renderer respondsToSelector:@selector(string)] && [renderer respondsToSelector:@selector(setString:)]) {
+        id current = nil;
+        @try { current = [renderer valueForKey:@"string"]; } @catch (NSException *exception) {}
+        if (![current isEqual:value]) [(id)renderer setString:value];
+        return;
     }
+    if ([renderer respondsToSelector:@selector(text)] && [renderer respondsToSelector:@selector(setText:)]) {
+        id current = nil;
+        @try { current = [renderer valueForKey:@"text"]; } @catch (NSException *exception) {}
+        if (![current isEqual:value]) [(id)renderer setText:value];
+    }
+}
+
+static void LCApplySystemDate(UIView *dateView, UIView *dateRenderer) {
+    LCUpdateFormattedDateCache();
+    LCSetDateText(dateRenderer ?: dateView, gLCSystemDateCache);
+}
+
+static void LCApplyShortDate(UIView *dateView, UIView *dateRenderer) {
+    LCUpdateFormattedDateCache();
+    LCSetDateText(dateRenderer ?: dateView, gLCShortDateCache);
 }
 
 static Ivar LCFindInstanceVariable(Class cls, const char *name) {
@@ -409,19 +456,22 @@ static void LCRestoreOriginalViewState(UIView *view) {
 
     // iOS 9 renders the lock-screen clock with _UILegibilityLabel instances.
     // Prefer those live labels, then fall back to the ordinary UILabel ivars.
-    UIView *timeView = LCViewForIvarNames(self, @[@"_legibilityTimeLabel", @"_timeLabel"]);
-    // iOS 9 stores the date in SBFLockScreenDateSubtitleView, not _dateLabel.
-    UIView *dateView = LCViewForIvarNames(self, @[@"_legibilityDateLabel", @"_dateSubtitleView", @"_dateLabel"]);
+    // iOS 9's visible clock and date are _timeLabel and _dateSubtitleView.
+    // Prefer those before newer legibility ivars so we never style an inactive
+    // backing view while the actual text remains stock.
+    UIView *timeView = LCViewForIvarNames(self, @[@"_timeLabel", @"_legibilityTimeLabel"]);
+    UIView *dateView = LCViewForIvarNames(self, @[@"_dateSubtitleView", @"_dateLabel", @"_legibilityDateLabel"]);
 
     UILabel *timeLabel = LCFindInnerLabel(timeView);
-    UILabel *dateLabel = LCFindInnerLabel(dateView);
+    UIView *dateRenderer = LCFindDateTextRenderer(dateView);
+    UILabel *dateLabel = [dateRenderer isKindOfClass:[UILabel class]] ? (UILabel *)dateRenderer : nil;
     if (dateView && kEnabled) {
         if (kClockStyle == 2) {
             // iOS 27: compact localized weekday and month, without a year.
-            LCApplyShortDate(dateView, dateLabel);
+            LCApplyShortDate(dateView, dateRenderer);
         } else {
-            // iOS 10 and iOS 16: full weekday and month, without a year.
-            LCApplySystemDate(dateView, dateLabel);
+            // iOS 10 and iOS 16: full localized weekday and month, without a year.
+            LCApplySystemDate(dateView, dateRenderer);
         }
     }
 
@@ -457,9 +507,28 @@ static void LCRestoreOriginalViewState(UIView *view) {
 
     CGFloat verticalScale = (kClockStyle == 2 && kClockLengthEnabled)
         ? 1.0 + ((kClockHeight - 1.0) * 0.10) : 1.0;
-    timeView.transform = CGAffineTransformMakeScale(1.0, verticalScale);
+    CGAffineTransform targetTransform = CGAffineTransformMakeScale(1.0, verticalScale);
+    if (!CGAffineTransformEqualToTransform(timeView.transform, targetTransform)) {
+        timeView.transform = targetTransform;
+    }
     timeView.clipsToBounds = NO;
-    timeView.center = CGPointMake(CGRectGetMidX(self.bounds), originalTimeY + effectiveTimeOffset);
+    CGPoint targetTimeCenter = CGPointMake(CGRectGetMidX(self.bounds), originalTimeY + effectiveTimeOffset);
+    if (fabs(timeView.center.x - targetTimeCenter.x) > 0.5 ||
+        fabs(timeView.center.y - targetTimeCenter.y) > 0.5) {
+        timeView.center = targetTimeCenter;
+    }
+
+    // Some iOS 9 legibility labels use a narrow intrinsic frame. Give the
+    // visible clock the full 320-point display width so 19:01 is not clipped.
+    if (timeView.superview == self) {
+        CGRect timeFrame = timeView.frame;
+        CGFloat availableWidth = MAX(1.0, CGRectGetWidth(self.bounds) - 16.0);
+        if (fabs(timeFrame.size.width - availableWidth) > 1.0) {
+            timeFrame.origin.x = (CGRectGetWidth(self.bounds) - availableWidth) * 0.5;
+            timeFrame.size.width = availableWidth;
+            timeView.frame = timeFrame;
+        }
+    }
 
     // On the 320-point iPod display, shrink long time strings instead of
     // clipping the last digit (for example, rendering "19:1" instead of "19:01").
@@ -474,7 +543,11 @@ static void LCRestoreOriginalViewState(UIView *view) {
         if (kClockStyle == 1 || kClockStyle == 2) {
             CGRect timeRect = [timeView.superview convertRect:timeView.frame toView:dateView.superview];
             CGFloat dateY = CGRectGetMinY(timeRect) - (CGRectGetHeight(dateView.bounds) * 0.5) - 7.0;
-            dateView.center = CGPointMake(CGRectGetMidX(self.bounds), dateY + effectiveDateOffset);
+            CGPoint targetCenter = CGPointMake(CGRectGetMidX(timeRect), dateY + effectiveDateOffset);
+            if (fabs(dateView.center.x - targetCenter.x) > 0.5 ||
+                fabs(dateView.center.y - targetCenter.y) > 0.5) {
+                dateView.center = targetCenter;
+            }
         } else {
             NSDictionary *originalDateState = objc_getAssociatedObject(dateView, &kLCOriginalViewStateKey);
             CGFloat originalDateY = [originalDateState[@"center"] isKindOfClass:[NSValue class]]
