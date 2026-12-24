@@ -186,6 +186,8 @@ static BOOL LSIsLockedNow(void) {
 // SpringBoardServices call can block while SpringBoard is starting, so layout
 // hooks must never wait for it. Until the query finishes, preserve native UI.
 static void LSCheckPasscodeCapabilityAsync(void) {
+    typedef mach_port_t (*ServerPortFunction)(void);
+    typedef void (*LockStatusFunction)(mach_port_t, BOOL *, BOOL *);
     if (gPasscodeCapabilityChecked || gPasscodeCapabilityChecking) return;
     gPasscodeCapabilityChecking = YES;
 
