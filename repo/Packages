@@ -1,16 +1,16 @@
 Package: com.timoxxxaaa.lockclock27
-Version: 1.6.10
+Version: 1.6.14
 Architecture: iphoneos-arm
 Maintainer: Timoxxxaaa
 Installed-Size: 272
 Depends: mobilesubstrate (>= 0.9.5000), preferenceloader
-Filename: debs/com.timoxxxaaa.lockclock27_1.6.10_iphoneos-arm.deb
-Size: 52134
-MD5sum: cb4fce7d96ce98042492fd5998acd9c7
-SHA1: 5669b0abbff985799fb061cb23b4d5f22919cb4c
-SHA256: 7ee80dd1bae7c39eb434541779ede2a1126243bdb01d22fe567e2d2fc10a9d0a
+Filename: debs/com.timoxxxaaa.lockclock27_1.6.14_iphoneos-arm.deb
+Size: 52376
+MD5sum: 4c81d3371e789aa64fe46dfc8b212c3a
+SHA1: 39d8a60f7944b477364182b63ce13cb007da742f
+SHA256: 0b9920fd6ff504e37f771d8f80545d3af21760cb9acf8ac63433855532564732
 Section: Tweaks
-Description: Three lock screen clock profiles with a non-blocking LockScreen18 overlay for legacy iOS devices.
+Description: Three lock screen clock profiles with a restored LockScreen18 GUI and centered lock screen layout for legacy iOS devices.
 Author: Timoxxxaaa
 Name: LockClock27
 
