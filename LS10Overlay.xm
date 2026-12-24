@@ -752,75 +752,76 @@ static void LSQueueBootEnsure(void) {
 %group LS10SpringBoardHooks
 %hook SpringBoard
 - (void)_menuButtonDown:(id)arg1 {
-    if (!gOverlayEnabled) { %orig; return; }
+    if (!gOverlayEnabled) {
+        %orig;
+        return;
+    }
 
     SBLockScreenManager *manager = LSManager();
     SBBacklightController *backlight = [%c(SBBacklightController) sharedInstance];
     BOOL screenOn = backlight ? backlight.screenIsOn : YES;
-    if (!screenOn || !manager || gCameraVisible || gPasscodeVisible || LSPasscodeIsRequiredNow()) {
-        // With a device passcode, let SpringBoard process the Home/slide sequence.
-        // The native slider then presents the real passcode keypad.
+    if (!screenOn) {
+        %orig;
+        return;
+    }
+    if (!manager) {
+        %orig;
+        return;
+    }
+    if (gCameraVisible || gPasscodeVisible || LSPasscodeIsRequiredNow()) {
+        // Keep the native passcode interaction untouched on protected devices.
         LSSetOverlaysHidden(YES);
         LSForceNativeSliderVisible(gNativeGlintyView);
         LSForceNativeSliderVisible(gNativeSliderView);
         %orig;
         return;
     }
-
-    // Once our custom unlock animation starts, consume additional Home events.
-    // Calling %orig after unlockUIFromSource caused the native Home handler to
-    // process the same press a second time on legacy SpringBoard.
-    if (gUnlocking) return;
-
-    if (!manager.isUILocked) {
-        %orig;
-        return;
-    }
-
     if (!gLockVC) gLockVC = manager.lockScreenViewController;
-    UIView *view = manager.lockScreenViewController ? manager.lockScreenViewController.view : nil;
-    if (view) {
-        UIView *container = LSScreenContainer(view);
+    if (manager.lockScreenViewController) {
+        UIView *container = LSScreenContainer(manager.lockScreenViewController.view);
         LSEnsureOverlays(container);
         LSSetOverlaysHidden(NO);
-        LSRepositionBattery(view, gDateView);
+        LSRepositionBattery(manager.lockScreenViewController.view, gDateView);
     }
-
-    gUnlocking = YES;
-    LSSetLockIconUnlocked(YES);
-
-    if (view) {
-        [UIView animateWithDuration:0.12 animations:^{
-            view.transform = CGAffineTransformMakeScale(0.97, 0.97);
-            view.alpha = 0.9;
-        } completion:^(BOOL finished) {
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    if (!gPasscodeVisible && !gCameraVisible && manager.isUILocked && !gUnlocking) {
+        gUnlocking = YES;
+        LSSetLockIconUnlocked(YES);
+        UIView *view = manager.lockScreenViewController ? manager.lockScreenViewController.view : nil;
+        if (view) {
+            [UIView animateWithDuration:0.12 animations:^{
+                view.transform = CGAffineTransformMakeScale(0.97, 0.97);
+                view.alpha = 0.9;
+            } completion:^(BOOL finished) {
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    [manager unlockUIFromSource:0 withOptions:nil];
+                    LSSetOverlaysHidden(YES);
+                    LSHideLockScreenSystemUI(YES);
+                    [UIView animateWithDuration:0.15 animations:^{
+                        view.transform = CGAffineTransformIdentity;
+                        view.alpha = 1.0;
+                    } completion:^(BOOL done) {
+                        gUnlocking = NO;
+                        if (!manager.isUILocked) {
+                            LSSetOverlaysHidden(YES);
+                            LSHideLockScreenSystemUI(YES);
+                        } else {
+                            LSSetLockIconUnlocked(NO);
+                            LSSetOverlaysHidden(NO);
+                        }
+                    }];
+                });
+            }];
+        } else {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
                 [manager unlockUIFromSource:0 withOptions:nil];
-                LSSetOverlaysHidden(YES);
-                LSHideLockScreenSystemUI(YES);
-                [UIView animateWithDuration:0.15 animations:^{
-                    view.transform = CGAffineTransformIdentity;
-                    view.alpha = 1.0;
-                } completion:^(BOOL done) {
-                    gUnlocking = NO;
-                    if (!manager.isUILocked) {
-                        LSSetOverlaysHidden(YES);
-                        LSHideLockScreenSystemUI(YES);
-                    } else {
-                        LSSetLockIconUnlocked(NO);
-                    }
-                }];
+                gUnlocking = NO;
             });
-        }];
-    } else {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            [manager unlockUIFromSource:0 withOptions:nil];
-            gUnlocking = NO;
-        });
+        }
     }
 
-    // The custom unlock path above fully handles this Home press.
-    return;
+    // Preserve LockScreen18's original Home-button forwarding after its
+    // custom animation/unlock request. SpringBoard still receives the event.
+    %orig;
 }
 - (void)lockScreenViewControllerDidDismiss:(id)arg1 {
     %orig;
@@ -860,6 +861,19 @@ static void LSQueueBootEnsure(void) {
 - (void)_handleLockStateChanged {
     %orig;
     gBootEnsureAttempts = 0;
+
+    SBLockScreenManager *manager = LSManager();
+    if (manager && !manager.isUILocked) {
+        // Do not rely on a single dismissal callback to clear the LockScreen18 GUI.
+        gUnlocking = NO;
+        gPasscodeVisible = NO;
+        gCameraVisible = NO;
+        LSSetOverlaysHidden(YES);
+        LSHideLockScreenSystemUI(YES);
+        LSForceNativeSliderVisible(gNativeGlintyView);
+        LSForceNativeSliderVisible(gNativeSliderView);
+        return;
+    }
     LSQueueBootEnsure();
 }
 %end
