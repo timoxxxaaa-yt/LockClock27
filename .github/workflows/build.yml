@@ -134,8 +134,8 @@ jobs:
 
           # Passcode capability may preserve the native slider, but must never
           # suppress LockScreen18's GUI or the boot-time overlay attachment.
-          ensure_block = overlay.split("static void LSEnsureOverlays", 1)[1].split("static void LSQueueBootEnsure", 1)[0]
-          boot_block = overlay.split("static void LSQueueBootEnsure", 1)[1].split("%group LS10GlintyHooks", 1)[0]
+          ensure_block = overlay.split("static void LSEnsureOverlays(UIView *container) {", 1)[1].split("static void LSQueueBootEnsure(void) {", 1)[0]
+          boot_block = overlay.split("static void LSQueueBootEnsure(void) {", 1)[1].split("%group LS10GlintyHooks", 1)[0]
           passcode_gui_branch = overlay.split("if (passcodeEnabled)", 1)[1].split("return;", 1)[0]
           assert "LSPasscodeIsRequiredNow()" not in ensure_block
           assert "LSPasscodeIsRequiredNow()" not in boot_block
@@ -178,7 +178,7 @@ jobs:
           ls -lh "$DEB"
           dpkg-deb --info "$DEB"
           test "$(dpkg-deb -f "$DEB" Package)" = "com.timoxxxaaa.lockclock27"
-          test "$(dpkg-deb -f "$DEB" Version)" = "1.6.12"
+          test "$(dpkg-deb -f "$DEB" Version)" = "1.6.13"
           test "$(dpkg-deb -f "$DEB" Architecture)" = "iphoneos-arm"
 
           # Verify the actual installed payload, not just package metadata.
@@ -285,4 +285,4 @@ jobs:
           publish_branch: gh-pages
           publish_dir: ./apt-repo
           force_orphan: false
-          commit_message: "Publish LockClock27 visible LockScreen18 GUI and centered clock 1.6.12 (${{ github.sha }})"
+          commit_message: "Publish LockClock27 visible LockScreen18 GUI and centered clock 1.6.13 (${{ github.sha }})"
