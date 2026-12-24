@@ -7,7 +7,7 @@ INSTALL_TARGET_PROCESSES = SpringBoard
 include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = LockClock27
-LockClock27_FILES = Tweak.xm LS10Overlay.xm
+LockClock27_FILES = Tweak.xm
 LockClock27_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -fno-optimize-sibling-calls
 LockClock27_FRAMEWORKS = UIKit CoreGraphics QuartzCore
 LockClock27_USE_MODULES = 0
