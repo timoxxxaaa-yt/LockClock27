@@ -602,6 +602,7 @@ static void PreferencesChangedCallback(CFNotificationCenterRef center, void *obs
                                        CFDictionaryRef userInfo) {
     dispatch_async(dispatch_get_main_queue(), ^{
         LoadPreferences();
+        LS10SetEnabled(kEnabled);
         if (activeDateView) {
             [activeDateView setNeedsLayout];
             [activeDateView layoutIfNeeded];
@@ -611,7 +612,7 @@ static void PreferencesChangedCallback(CFNotificationCenterRef center, void *obs
 
 %ctor {
     LoadPreferences();
-    LS10SetEnabled(YES);
+    LS10SetEnabled(kEnabled);
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
                                     NULL,
                                     PreferencesChangedCallback,
