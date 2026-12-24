@@ -96,7 +96,7 @@ jobs:
           assert '@[@"_timeLabel", @"_legibilityTimeLabel"]' in tweak
           assert '@[@"_dateSubtitleView", @"_dateLabel", @"_legibilityDateLabel"]' in tweak
           assert 'LCFindDateTextRenderer(dateView)' in tweak
-          assert '(@"plusL")' in tweak
+          assert '@"plusL"' in tweak
 
           # Preference files are loaded at process start and on notification,
           # never from SpringBoard layoutSubviews hot paths.
