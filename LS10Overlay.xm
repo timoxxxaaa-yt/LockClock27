@@ -63,6 +63,7 @@ static char kLSNativeSliderStateKey;
 static void LSEnsureOverlays(UIView *container);
 static void LSSetOverlaysHidden(BOOL hidden);
 static void LSSetNativeSliderSuppressed(UIView *view, BOOL suppressed);
+static void LSForceNativeSliderVisible(UIView *view);
 static void LSSetPasscodeVisible(BOOL visible);
 static void LSHideLockScreenSystemUI(BOOL hide);
 static BOOL LSIsLockedNow(void);
