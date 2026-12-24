@@ -277,7 +277,7 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
 
 static NSString *LCDateCacheKeyForNow(NSDate *now) {
     NSCalendar *calendar = [NSCalendar currentCalendar];
-    NSDateComponents *parts = [calendar components:(NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay)
+    NSDateComponents *parts = [calendar components:(NSYearCalendarUnit | NSMonthCalendarUnit | NSDayCalendarUnit)
                                            fromDate:now];
     NSString *localeID = [[NSLocale currentLocale] localeIdentifier] ?: @"";
     NSString *zoneName = [[NSTimeZone localTimeZone] name] ?: @"";
@@ -479,7 +479,7 @@ static void LCRestoreOriginalViewState(UIView *view) {
         LCRestoreOriginalViewState(timeView);
         LCRestoreOriginalViewState(dateView);
         LCRestoreOriginalViewState(timeLabel);
-        LCRestoreOriginalViewState(dateLabel);
+        LCRestoreOriginalViewState(dateRenderer);
         return;
     }
     if (!timeView) {
@@ -489,7 +489,7 @@ static void LCRestoreOriginalViewState(UIView *view) {
     LCCaptureOriginalViewState(timeView);
     LCCaptureOriginalViewState(dateView);
     LCCaptureOriginalViewState(timeLabel);
-    LCCaptureOriginalViewState(dateLabel);
+    LCCaptureOriginalViewState(dateRenderer);
     ApplyClockVisualStyle(timeView, dateView, timeLabel, dateLabel);
 
     NSDictionary *originalTimeState = objc_getAssociatedObject(timeView, &kLCOriginalViewStateKey);
