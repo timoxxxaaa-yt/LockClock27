@@ -89,7 +89,6 @@ jobs:
           from pathlib import Path
 
           tweak = Path("Tweak.xm").read_text()
-          ls10 = Path("LS10Overlay.xm").read_text()
           prefs = Path("preferences/LC27RootListController.m").read_text()
 
           # iOS 9 must target the actual SpringBoard clock/date views first.
@@ -106,11 +105,11 @@ jobs:
           assert "LoadPreferences()" not in lock_hook
           assert tweak.count("LoadPreferences();") == 2
 
-          # LS10 should not issue a SpringBoardServices IPC on every layout.
-          assert "gPasscodeCapabilityChecked" in ls10
-          assert "gBatteryAligning" in ls10
-          assert "if (++gBootEnsureAttempts < 4)" in ls10
-          assert "gCachedBatteryView" in ls10
+          # The experimental legacy overlay is deliberately excluded from the
+          # SpringBoard binary until its private hooks are independently validated.
+          makefile = Path("Makefile").read_text()
+          assert "LS10Overlay.xm" not in makefile
+          assert "LS10SetEnabled" not in tweak
 
           # The preferences bundle writes the same file and Darwin notification
           # that the SpringBoard tweak reads.
@@ -135,7 +134,7 @@ jobs:
           ls -lh "$DEB"
           dpkg-deb --info "$DEB"
           test "$(dpkg-deb -f "$DEB" Package)" = "com.timoxxxaaa.lockclock27"
-          test "$(dpkg-deb -f "$DEB" Version)" = "1.6.6"
+          test "$(dpkg-deb -f "$DEB" Version)" = "1.6.7"
           test "$(dpkg-deb -f "$DEB" Architecture)" = "iphoneos-arm"
 
           # Verify the actual installed payload, not just package metadata.
@@ -242,4 +241,4 @@ jobs:
           publish_branch: gh-pages
           publish_dir: ./apt-repo
           force_orphan: false
-          commit_message: "Publish LockClock27 test package 1.6.6 (${{ github.sha }})"
+          commit_message: "Publish LockClock27 safe clock-only package 1.6.7 (${{ github.sha }})"
