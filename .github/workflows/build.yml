@@ -132,16 +132,23 @@ jobs:
           assert "LCApplyColorToView(timeView, liveColor, liveTextAlpha)" in tweak
           assert "toView:dateView.superview" in tweak
 
-          # Private passcode status checks must never block SpringBoard layout.
-          async_check = overlay.split("static void LSCheckPasscodeCapabilityAsync", 1)[1].split("static BOOL LSPasscodeIsRequiredNow", 1)[0]
-          passcode_check = overlay.split("static BOOL LSPasscodeIsRequiredNow", 1)[1].split("static void LSHideLockScreenSystemUI", 1)[0]
-          assert "dispatch_get_global_queue" in async_check
-          assert "lockStatus(serverPort()" in async_check
-          assert "dispatch_async(dispatch_get_main_queue()" in async_check
-          assert "LSCheckPasscodeCapabilityAsync()" in passcode_check
-          assert "return YES;" in passcode_check
-          assert "gPasscodeCapabilityChecking" in overlay
+          # Passcode capability may preserve the native slider, but must never
+          # suppress LockScreen18's GUI or the boot-time overlay attachment.
+          ensure_block = overlay.split("static void LSEnsureOverlays", 1)[1].split("static void LSQueueBootEnsure", 1)[0]
+          boot_block = overlay.split("static void LSQueueBootEnsure", 1)[1].split("%group LS10GlintyHooks", 1)[0]
+          passcode_gui_branch = overlay.split("if (passcodeEnabled)", 1)[1].split("return;", 1)[0]
+          assert "LSPasscodeIsRequiredNow()" not in ensure_block
+          assert "LSPasscodeIsRequiredNow()" not in boot_block
+          assert "LSSetOverlaysHidden(YES)" not in passcode_gui_branch
+          assert "LSForceNativeSliderVisible" in passcode_gui_branch
           assert "LS10SetEnabled(kEnabled);" in tweak
+
+          # The clock/date use one lock-root coordinate system and centered text.
+          assert "kLockScreenStackDropY = 36.0" in tweak
+          assert "convertRect:timeView.bounds toView:self" in tweak
+          assert "targetDateCenterInLock" in tweak
+          assert "LCApplyCenteredTextAlignment(dateView)" in tweak
+          assert "LCExpandDirectChildToLockScreenWidth(dateView, self)" in tweak
 
           # The preferences bundle writes the same file and Darwin notification
           # that the SpringBoard tweak reads.
@@ -166,7 +173,7 @@ jobs:
           ls -lh "$DEB"
           dpkg-deb --info "$DEB"
           test "$(dpkg-deb -f "$DEB" Package)" = "com.timoxxxaaa.lockclock27"
-          test "$(dpkg-deb -f "$DEB" Version)" = "1.6.10"
+          test "$(dpkg-deb -f "$DEB" Version)" = "1.6.11"
           test "$(dpkg-deb -f "$DEB" Architecture)" = "iphoneos-arm"
 
           # Verify the actual installed payload, not just package metadata.
@@ -273,4 +280,4 @@ jobs:
           publish_branch: gh-pages
           publish_dir: ./apt-repo
           force_orphan: false
-          commit_message: "Publish LockClock27 non-blocking LockScreen18 integration 1.6.10 (${{ github.sha }})"
+          commit_message: "Publish LockClock27 visible LockScreen18 GUI and centered clock 1.6.11 (${{ github.sha }})"
