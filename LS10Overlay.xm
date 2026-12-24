@@ -67,6 +67,9 @@ static BOOL gOverlayEnabled = YES;
 static __weak UIView *gNativeGlintyView = nil;
 static __weak UIView *gNativeSliderView = nil;
 static char kLSNativeSliderStateKey;
+static __weak UIView *gCachedBatteryView = nil;
+static __weak UIView *gCachedBatterySearchRoot = nil;
+static CFAbsoluteTime gBatteryLastSearchTime = 0.0;
 
 static void LSEnsureOverlays(UIView *container);
 static void LSSetOverlaysHidden(BOOL hidden);
@@ -385,11 +388,32 @@ static void LSRepositionBattery(UIView *root, UIView *dateView) {
         return;
     }
 
-    UIView *battery = LSFindBatteryLabel(lockRoot, dateRef);
-    if (!battery) {
-        UIWindow *win = lockRoot.window ?: dateView.window;
-        if (win && win != lockRoot) battery = LSFindBatteryLabel(win, dateRef);
+    // The fallback label search walks the complete lock-screen hierarchy.
+    // Cache its result and throttle misses instead of repeating that walk on
+    // every SpringBoard layout pass.
+    UIView *battery = nil;
+    UIView *window = lockRoot.window ?: dateView.window;
+    BOOL cachedViewValid = gCachedBatteryView &&
+        gCachedBatteryView.window &&
+        (gCachedBatterySearchRoot == lockRoot || gCachedBatterySearchRoot == window);
+    if (cachedViewValid) {
+        battery = gCachedBatteryView;
+    } else {
+        CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+        BOOL rootChanged = (gCachedBatterySearchRoot != lockRoot && gCachedBatterySearchRoot != window);
+        if (!rootChanged && (now - gBatteryLastSearchTime) < 1.0) return;
+
+        UIView *searchRoot = lockRoot;
+        battery = LSFindBatteryLabel(lockRoot, dateRef);
+        if (!battery && window && window != lockRoot) {
+            searchRoot = window;
+            battery = LSFindBatteryLabel(window, dateRef);
+        }
+        gCachedBatteryView = battery;
+        gCachedBatterySearchRoot = searchRoot;
+        gBatteryLastSearchTime = now;
     }
+
     if (battery) {
         LSAlignCenterY(battery, dateRef);
         battery.hidden = gPasscodeVisible || gCameraVisible || gUnlocking;
@@ -518,7 +542,7 @@ static void LSQueueBootEnsure(void) {
 
         SBLockScreenManager *manager = LSManager();
         if (!manager) {
-            if (++gBootEnsureAttempts < 25) LSQueueBootEnsure();
+            if (++gBootEnsureAttempts < 8) LSQueueBootEnsure();
             return;
         }
         if (!manager.isUILocked) {
@@ -528,21 +552,21 @@ static void LSQueueBootEnsure(void) {
 
         SBLockScreenViewController *controller = manager.lockScreenViewController;
         if (!controller || !controller.isViewLoaded || !controller.view.window) {
-            if (++gBootEnsureAttempts < 25) LSQueueBootEnsure();
+            if (++gBootEnsureAttempts < 8) LSQueueBootEnsure();
             return;
         }
 
         gLockVC = controller;
         UIView *container = LSScreenContainer(controller.view);
         if (!container || CGRectIsEmpty(container.bounds)) {
-            if (++gBootEnsureAttempts < 25) LSQueueBootEnsure();
+            if (++gBootEnsureAttempts < 8) LSQueueBootEnsure();
             return;
         }
 
         LSEnsureOverlays(container);
         BOOL ready = topLockIconView.superview == container && pressHomeLabel.superview == container;
         if (!ready) {
-            if (++gBootEnsureAttempts < 25) LSQueueBootEnsure();
+            if (++gBootEnsureAttempts < 8) LSQueueBootEnsure();
             return;
         }
 
@@ -589,6 +613,10 @@ static void LSQueueBootEnsure(void) {
     %orig;
     gDateView = self;
     self.clipsToBounds = NO;
+    if (!gOverlayEnabled) {
+        LSSetOverlaysHidden(YES);
+        return;
+    }
     if (!LSIsLockedNow() || gUnlocking || gCameraVisible || gPasscodeVisible) {
         LSSetOverlaysHidden(YES);
         return;
@@ -604,7 +632,7 @@ static void LSQueueBootEnsure(void) {
 - (void)didMoveToWindow {
     %orig;
     gDateView = self;
-    if (LSIsLockedNow() && !gCameraVisible && !gPasscodeVisible) {
+    if (gOverlayEnabled && LSIsLockedNow() && !gCameraVisible && !gPasscodeVisible) {
         UIView *container = LSScreenContainer(self);
         LSEnsureOverlays(container);
         LSSetOverlaysHidden(NO);
@@ -616,7 +644,7 @@ static void LSQueueBootEnsure(void) {
 %hook SBLockScreenView
 - (void)layoutSubviews {
     %orig;
-    if (gCameraVisible || gPasscodeVisible) {
+    if (!gOverlayEnabled || gCameraVisible || gPasscodeVisible) {
         LSSetOverlaysHidden(YES);
         return;
     }
@@ -637,7 +665,7 @@ static void LSQueueBootEnsure(void) {
 - (void)viewDidLayoutSubviews {
     %orig;
     gLockVC = (SBLockScreenViewController *)self;
-    if (gCameraVisible || gPasscodeVisible) {
+    if (!gOverlayEnabled || gCameraVisible || gPasscodeVisible) {
         LSSetOverlaysHidden(YES);
         return;
     }
@@ -679,6 +707,11 @@ static void LSQueueBootEnsure(void) {
     %orig;
     gBootEnsureAttempts = 0;
     gLockVC = (SBLockScreenViewController *)self;
+    if (!gOverlayEnabled) {
+        LSHideLockScreenSystemUI(NO);
+        LSSetOverlaysHidden(YES);
+        return;
+    }
     if (LSIsLockedNow() && !gCameraVisible && !gPasscodeVisible) {
         LSHideLockScreenSystemUI(NO);
         UIView *container = LSScreenContainer(self.view);
