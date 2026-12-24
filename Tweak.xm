@@ -51,6 +51,8 @@ static char kLCAppliedVisualStyleKey;
 static NSString *gLCSystemDateCache = nil;
 static NSString *gLCShortDateCache = nil;
 static NSString *gLCDateCacheKey = nil;
+// Keep the stacked date and clock safely below the iOS 9 status bar.
+static CGFloat kLockScreenStackDropY = 36.0;
 
 static UIColor *LCClockColor(void) {
     switch (kClockColor) {
@@ -373,6 +375,25 @@ static UILabel *LCFindInnerLabel(UIView *view) {
     return nil;
 }
 
+static void LCApplyCenteredTextAlignment(UIView *view) {
+    if (!view) return;
+    if ([view isKindOfClass:[UILabel class]]) {
+        ((UILabel *)view).textAlignment = NSTextAlignmentCenter;
+    }
+    for (UIView *subview in [view.subviews copy]) {
+        LCApplyCenteredTextAlignment(subview);
+    }
+}
+
+static void LCExpandDirectChildToLockScreenWidth(UIView *view, UIView *lockView) {
+    if (!view || !lockView || view.superview != lockView) return;
+    CGRect frame = view.frame;
+    CGFloat width = MAX(1.0, CGRectGetWidth(lockView.bounds) - 16.0);
+    frame.size.width = width;
+    frame.origin.x = (CGRectGetWidth(lockView.bounds) - width) * 0.5;
+    view.frame = frame;
+}
+
 static void LCConfigureTimeTextFit(UIView *view) {
     if (!view) return;
     if ([view respondsToSelector:@selector(setNumberOfLines:)]) [(id)view setNumberOfLines:1];
@@ -509,69 +530,68 @@ static void LCRestoreOriginalViewState(UIView *view) {
         LCApplyColorToView(dateRenderer, liveColor, MIN(1.0, liveTextAlpha + 0.18));
     }
 
+    // Center the visible text renderers themselves, not just their backing views.
+    LCApplyCenteredTextAlignment(timeView);
+    LCApplyCenteredTextAlignment(timeLabel);
+    LCApplyCenteredTextAlignment(dateView);
+    LCApplyCenteredTextAlignment(dateRenderer);
+
     NSDictionary *originalTimeState = objc_getAssociatedObject(timeView, &kLCOriginalViewStateKey);
-    CGFloat originalTimeY = [originalTimeState[@"center"] isKindOfClass:[NSValue class]]
-        ? [originalTimeState[@"center"] CGPointValue].y : timeView.center.y;
-    CGFloat effectiveTimeOffset = kTimeOffsetY;
-    CGFloat effectiveDateOffset = kDateOffsetY;
+    CGPoint originalTimeCenter = [originalTimeState[@"center"] isKindOfClass:[NSValue class]]
+        ? [originalTimeState[@"center"] CGPointValue] : timeView.center;
+    UIView *timeParent = timeView.superview;
+    if (timeParent) {
+        CGPoint originalTimeCenterInLock = [timeParent convertPoint:originalTimeCenter toView:self];
+        CGPoint targetTimeCenterInLock = CGPointMake(
+            CGRectGetMidX(self.bounds),
+            originalTimeCenterInLock.y + kLockScreenStackDropY + effectiveTimeOffset
+        );
 
-    // iOS 16 and iOS 27 use the same stacked composition: date ABOVE clock.
-    // Discard stale offsets from the broken compact-layout builds.
-    if (kClockStyle == 1 || kClockStyle == 2) {
-        if (effectiveTimeOffset < -20.0) effectiveTimeOffset = 0.0;
-        if (effectiveDateOffset > 30.0 || effectiveDateOffset < -30.0) effectiveDateOffset = 0.0;
-    }
-
-    CGFloat verticalScale = (kClockStyle == 2 && kClockLengthEnabled)
-        ? 1.0 + ((kClockHeight - 1.0) * 0.10) : 1.0;
-    CGAffineTransform targetTransform = CGAffineTransformMakeScale(1.0, verticalScale);
-    if (!CGAffineTransformEqualToTransform(timeView.transform, targetTransform)) {
-        timeView.transform = targetTransform;
-    }
-    timeView.clipsToBounds = NO;
-    CGPoint targetTimeCenter = timeView.superview
-        ? [self convertPoint:CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds)) toView:timeView.superview]
-        : CGPointMake(CGRectGetMidX(self.bounds), originalTimeY);
-    targetTimeCenter.y = originalTimeY + effectiveTimeOffset;
-    if (fabs(timeView.center.x - targetTimeCenter.x) > 0.5 ||
-        fabs(timeView.center.y - targetTimeCenter.y) > 0.5) {
-        timeView.center = targetTimeCenter;
-    }
-
-    // Some iOS 9 legibility labels use a narrow intrinsic frame. Give the
-    // visible clock the full 320-point display width so 19:01 is not clipped.
-    if (timeView.superview == self) {
-        CGRect timeFrame = timeView.frame;
-        CGFloat availableWidth = MAX(1.0, CGRectGetWidth(self.bounds) - 16.0);
-        if (fabs(timeFrame.size.width - availableWidth) > 1.0) {
-            timeFrame.origin.x = (CGRectGetWidth(self.bounds) - availableWidth) * 0.5;
-            timeFrame.size.width = availableWidth;
-            timeView.frame = timeFrame;
+        CGFloat verticalScale = (kClockStyle == 2 && kClockLengthEnabled)
+            ? 1.0 + ((kClockHeight - 1.0) * 0.10) : 1.0;
+        CGAffineTransform targetTransform = CGAffineTransformMakeScale(1.0, verticalScale);
+        if (!CGAffineTransformEqualToTransform(timeView.transform, targetTransform)) {
+            timeView.transform = targetTransform;
         }
+        timeView.clipsToBounds = NO;
+        LCExpandDirectChildToLockScreenWidth(timeView, self);
+        timeView.center = [self convertPoint:targetTimeCenterInLock toView:timeParent];
     }
 
-    // On the 320-point iPod display, shrink long time strings instead of
-    // clipping the last digit (for example, rendering "19:1" instead of "19:01").
-    if (dateView) {
+    if (dateView && dateView.superview) {
         dateView.transform = CGAffineTransformIdentity;
         dateView.clipsToBounds = NO;
+        LCExpandDirectChildToLockScreenWidth(dateView, self);
+
+        CGFloat dateCenterYInLock = 0.0;
         if (kClockStyle == 1 || kClockStyle == 2) {
-            CGRect timeRect = [timeView convertRect:timeView.bounds toView:dateView.superview];
-            CGFloat dateY = CGRectGetMinY(timeRect) - (CGRectGetHeight(dateView.bounds) * 0.5) - 7.0;
-            CGPoint targetCenter = CGPointMake(CGRectGetMidX(timeRect), dateY + effectiveDateOffset);
-            if (fabs(dateView.center.x - targetCenter.x) > 0.5 ||
-                fabs(dateView.center.y - targetCenter.y) > 0.5) {
-                dateView.center = targetCenter;
-            }
+            // Derive the date position from the clock's final screen-space frame.
+            // Convert through the lock-screen root so differing private
+            // superviews cannot introduce horizontal drift.
+            CGRect timeRectInLock = [timeView convertRect:timeView.bounds toView:self];
+            dateCenterYInLock = CGRectGetMinY(timeRectInLock)
+                - (CGRectGetHeight(dateView.bounds) * 0.5) - 8.0
+                + effectiveDateOffset;
         } else {
             NSDictionary *originalDateState = objc_getAssociatedObject(dateView, &kLCOriginalViewStateKey);
-            CGFloat originalDateY = [originalDateState[@"center"] isKindOfClass:[NSValue class]]
-                ? [originalDateState[@"center"] CGPointValue].y : dateView.center.y;
-            CGPoint targetDateCenter = dateView.superview
-                ? [self convertPoint:CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds)) toView:dateView.superview]
-                : CGPointMake(CGRectGetMidX(self.bounds), originalDateY);
-            targetDateCenter.y = originalDateY + kDateOffsetY;
-            dateView.center = targetDateCenter;
+            CGPoint originalDateCenter = [originalDateState[@"center"] isKindOfClass:[NSValue class]]
+                ? [originalDateState[@"center"] CGPointValue] : dateView.center;
+            CGPoint originalDateCenterInLock = [dateView.superview convertPoint:originalDateCenter toView:self];
+            dateCenterYInLock = originalDateCenterInLock.y
+                + kLockScreenStackDropY + effectiveDateOffset;
+        }
+
+        CGPoint targetDateCenterInLock = CGPointMake(CGRectGetMidX(self.bounds), dateCenterYInLock);
+        dateView.center = [self convertPoint:targetDateCenterInLock toView:dateView.superview];
+
+        // If the date renderer is a label inside the date container, keep its
+        // own text bounds centered as well.
+        if (dateRenderer && dateRenderer.superview == dateView) {
+            CGRect rendererFrame = dateRenderer.frame;
+            CGFloat rendererWidth = MAX(CGRectGetWidth(dateView.bounds), CGRectGetWidth(self.bounds) - 16.0);
+            rendererFrame.size.width = rendererWidth;
+            rendererFrame.origin.x = (CGRectGetWidth(dateView.bounds) - rendererWidth) * 0.5;
+            dateRenderer.frame = rendererFrame;
         }
     }
 
