@@ -1,14 +1,14 @@
 Package: com.timoxxxaaa.lockclock27
-Version: 1.5.9
+Version: 1.6.0
 Architecture: iphoneos-arm
 Maintainer: Timoxxxaaa
-Installed-Size: 268
+Installed-Size: 216
 Depends: mobilesubstrate (>= 0.9.5000), preferenceloader
-Filename: debs/com.timoxxxaaa.lockclock27_1.5.9_iphoneos-arm.deb
-Size: 51088
-MD5sum: 22999a9506e928d786e79081e35b633f
-SHA1: 4f46f1e60d3dd51534f9ee302e1b1299a90d5984
-SHA256: aa518cae14756ddb37c24bbe5d498d8b6c69b77784a515c91bfc0cd1be7698aa
+Filename: debs/com.timoxxxaaa.lockclock27_1.6.0_iphoneos-arm.deb
+Size: 34476
+MD5sum: e630cebfa6171930de47e42054af2f17
+SHA1: add355ccf3f585b510c447376744974a657925e9
+SHA256: 7ac8304ad65ab24b6566009dcb20ab806251298b559543c2be43ae770f5a2cea
 Section: Tweaks
 Description: Three lock screen clock profiles (iOS 10, iOS 16, iOS 27) and LS10 lower lock-screen interface for iOS 7-9.3.6.
 Author: Timoxxxaaa
