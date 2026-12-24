@@ -90,6 +90,8 @@ jobs:
 
           tweak = Path("Tweak.xm").read_text()
           prefs = Path("preferences/LC27RootListController.m").read_text()
+          overlay = Path("LS10Overlay.xm").read_text()
+          original_ls18 = Path("reference/LockScreenOverlay.LS18-original.xm").read_text()
 
           # iOS 9 must target the actual SpringBoard clock/date views first.
           assert '@[@"_timeLabel", @"_legibilityTimeLabel"]' in tweak
@@ -105,11 +107,30 @@ jobs:
           assert "LoadPreferences()" not in lock_hook
           assert tweak.count("LoadPreferences();") == 2
 
-          # The experimental legacy overlay is deliberately excluded from the
-          # SpringBoard binary until its private hooks are independently validated.
+          # Keep the recovered LockScreen18 source as an unmodified reference.
+          assert "%group LS18DateAndLockScreenHooks" in original_ls18
+          assert "LS18DateViewDidLayout" in original_ls18
+          assert "%ctor" in original_ls18
+
+          # Compile the maintained overlay, but route date/lockscreen layout through
+          # Tweak.xm so Logos never installs duplicate hooks on the same classes.
           makefile = Path("Makefile").read_text()
-          assert "LS10Overlay.xm" not in makefile
-          assert "LS10SetEnabled" not in tweak
+          assert "LS10Overlay.xm" in makefile
+          assert "extern void LS10DateViewDidLayout" in tweak
+          assert "extern void LS10LockScreenDidLayout" in tweak
+          date_hook = tweak.split("%hook SBFLockScreenDateView", 1)[1].split("%end", 1)[0]
+          lock_hook = tweak.split("%hook SBLockScreenView", 1)[1].split("%end", 1)[0]
+          assert "LS10DateViewDidLayout(self)" in date_hook
+          assert "LS10LockScreenDidLayout(self)" in lock_hook
+          assert "%hook SBFLockScreenDateView" not in overlay
+          assert "%hook SBLockScreenView" not in overlay
+          assert "batteryChargingView" in overlay
+          assert "LSQueueBatteryReposition(root, dateView)" in overlay
+          assert "current.y = target.y" in overlay
+
+          # Reapply selected tint after SpringBoard rebuilds its legibility labels.
+          assert "LCApplyColorToView(timeView, liveColor, liveTextAlpha)" in tweak
+          assert "toView:dateView.superview" in tweak
 
           # The preferences bundle writes the same file and Darwin notification
           # that the SpringBoard tweak reads.
@@ -134,7 +155,7 @@ jobs:
           ls -lh "$DEB"
           dpkg-deb --info "$DEB"
           test "$(dpkg-deb -f "$DEB" Package)" = "com.timoxxxaaa.lockclock27"
-          test "$(dpkg-deb -f "$DEB" Version)" = "1.6.7"
+          test "$(dpkg-deb -f "$DEB" Version)" = "1.6.8"
           test "$(dpkg-deb -f "$DEB" Architecture)" = "iphoneos-arm"
 
           # Verify the actual installed payload, not just package metadata.
@@ -241,4 +262,4 @@ jobs:
           publish_branch: gh-pages
           publish_dir: ./apt-repo
           force_orphan: false
-          commit_message: "Publish LockClock27 safe clock-only package 1.6.7 (${{ github.sha }})"
+          commit_message: "Publish LockClock27 LockScreen18 restoration 1.6.8 (${{ github.sha }})"
