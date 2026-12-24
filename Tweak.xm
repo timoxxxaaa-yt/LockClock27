@@ -387,10 +387,13 @@ static void LCRefreshClockNow(void) {
     timeFormatter.dateStyle = NSDateFormatterNoStyle;
     timeFormatter.timeStyle = NSDateFormatterShortStyle;
     NSString *currentTime = [timeFormatter stringFromDate:[NSDate date]];
+    // Update both renderers when present: legacy legibility labels can keep
+    // drawing their own backing string even when a nested UILabel exists.
+    if ([timeView respondsToSelector:@selector(setString:)]) {
+        [(id)timeView setString:currentTime];
+    }
     if (timeLabel) {
         timeLabel.text = currentTime;
-    } else if ([timeView respondsToSelector:@selector(setString:)]) {
-        [(id)timeView setString:currentTime];
     }
     [timeView setNeedsDisplay];
     [timeView setNeedsLayout];
@@ -429,13 +432,12 @@ static void LCScheduleMinuteRefresh(void) {
     UILabel *dateLabel = LCFindInnerLabel(dateView);
     if (dateView && kEnabled) {
         if (kClockStyle == 2) {
-            // iOS 27 uses the compact, year-free weekday/date format.
+            // iOS 27: compact localized weekday and month, without a year.
             LCApplyShortDate(dateView, dateLabel);
-        } else if (kClockStyle == 1) {
-            // iOS 16 uses the full weekday and month, but no year.
+        } else {
+            // iOS 10 and iOS 16: full weekday and month, without a year.
             LCApplySystemDate(dateView, dateLabel);
         }
-        // iOS 10 keeps the original system date rendering unchanged.
     }
 
     if (!kEnabled) {
