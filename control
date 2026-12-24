@@ -1,6 +1,6 @@
 Package: com.timoxxxaaa.lockclock27
 Name: LockClock27
-Version: 1.6.9
+Version: 1.6.10
 Architecture: iphoneos-arm
 Description: Three lock screen clock profiles with a non-blocking LockScreen18 overlay for legacy iOS devices.
 Maintainer: Timoxxxaaa
