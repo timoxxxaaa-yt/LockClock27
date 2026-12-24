@@ -533,6 +533,16 @@ static void LCRestoreOriginalViewState(UIView *view) {
         LCApplyColorToView(dateRenderer, liveColor, MIN(1.0, liveTextAlpha + 0.18));
     }
 
+    CGFloat effectiveTimeOffset = kTimeOffsetY;
+    CGFloat effectiveDateOffset = kDateOffsetY;
+
+    // Ignore stale legacy offsets that previously pushed the iOS 16/27 stack
+    // into the status-bar region or off the horizontal center.
+    if (kClockStyle == 1 || kClockStyle == 2) {
+        if (effectiveTimeOffset < -20.0) effectiveTimeOffset = 0.0;
+        if (effectiveDateOffset > 30.0 || effectiveDateOffset < -30.0) effectiveDateOffset = 0.0;
+    }
+
     // Center the visible text renderers themselves, not just their backing views.
     LCApplyCenteredTextAlignment(timeView);
     LCApplyCenteredTextAlignment(timeLabel);
