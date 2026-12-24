@@ -29,12 +29,7 @@
 - (void)setLineBreakMode:(NSLineBreakMode)lineBreakMode;
 @end
 
-// LS10Overlay.xm owns the legacy lock-screen implementation. Route callbacks
-// and preference changes to that implementation instead of local no-op stubs.
-extern void LS10SetEnabled(BOOL enabled);
-
 static BOOL kEnabled = YES;
-static BOOL kLS10Enabled = YES;
 static NSInteger kClockStyle = 4;
 static CGFloat kClockSize = 1.30;
 static CGFloat kClockHeight = 4.0;
@@ -93,14 +88,6 @@ static void LoadPreferences(void) {
     if (!prefs) prefs = [NSMutableDictionary dictionary];
 
     kEnabled = prefs[@"enabled"] ? [prefs[@"enabled"] boolValue] : YES;
-    NSString *legacyLS10PreferenceKey = [@"lockScreen" stringByAppendingString:@"18Enabled"];
-    id ls10PreferenceValue = prefs[@"ls10Enabled"] ?: prefs[legacyLS10PreferenceKey];
-    kLS10Enabled = ls10PreferenceValue ? [ls10PreferenceValue boolValue] : YES;
-    if (!prefs[@"ls10Enabled"] && prefs[legacyLS10PreferenceKey]) {
-        prefs[@"ls10Enabled"] = prefs[legacyLS10PreferenceKey];
-        [prefs removeObjectForKey:legacyLS10PreferenceKey];
-        [prefs writeToFile:path atomically:YES];
-    }
     kClockStyle = prefs[@"clockStyle"] ? [prefs[@"clockStyle"] integerValue] : 2;
     if (kClockStyle == 3 || kClockStyle == 4) kClockStyle = 2;
     if (kClockStyle < 0 || kClockStyle > 2) kClockStyle = 2;
@@ -168,7 +155,6 @@ static void LoadPreferences(void) {
     kFontWeight = MIN(1.0, MAX(0.0, kFontWeight));
     kCustomAlpha = MIN(1.0, MAX(0.05, kCustomAlpha));
     kClockColor = MIN(4, MAX(0, kClockColor));
-    LS10SetEnabled(kLS10Enabled);
 }
 
 static UIFont *LCSystemFont(CGFloat size, CGFloat weight, NSString *fallbackName) {
