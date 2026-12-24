@@ -22,6 +22,10 @@
 @interface SBLockScreenView : UIView
 @end
 
+extern void LS10SetEnabled(BOOL enabled);
+extern void LS10DateViewDidLayout(UIView *dateView);
+extern void LS10LockScreenDidLayout(UIView *lockView);
+
 @interface UIView (LCClockTextFitting)
 - (void)setNumberOfLines:(NSInteger)numberOfLines;
 - (void)setAdjustsFontSizeToFitWidth:(BOOL)adjusts;
@@ -439,6 +443,7 @@ static void LCRestoreOriginalViewState(UIView *view) {
 - (void)layoutSubviews {
     %orig;
     activeDateView = self;
+    LS10DateViewDidLayout(self);
 
     // iOS 9 renders the lock-screen clock with _UILegibilityLabel instances.
     // Prefer those live labels, then fall back to the ordinary UILabel ivars.
@@ -493,6 +498,17 @@ static void LCRestoreOriginalViewState(UIView *view) {
                                  visualSignature, OBJC_ASSOCIATION_COPY_NONATOMIC);
     }
 
+    // SpringBoard may recreate/reset legibility renderers during charging-state
+    // transitions. Reapply the selected profile tint on every layout pass.
+    UIColor *liveColor = LCClockColor();
+    CGFloat liveTextAlpha = (kClockStyle == 0) ? MAX(0.75, kCustomAlpha) : kCustomAlpha;
+    LCApplyColorToView(timeView, liveColor, liveTextAlpha);
+    if (timeLabel && timeLabel != timeView) LCApplyColorToView(timeLabel, liveColor, liveTextAlpha);
+    if (dateView) LCApplyColorToView(dateView, liveColor, MIN(1.0, liveTextAlpha + 0.18));
+    if (dateRenderer && dateRenderer != dateView) {
+        LCApplyColorToView(dateRenderer, liveColor, MIN(1.0, liveTextAlpha + 0.18));
+    }
+
     NSDictionary *originalTimeState = objc_getAssociatedObject(timeView, &kLCOriginalViewStateKey);
     CGFloat originalTimeY = [originalTimeState[@"center"] isKindOfClass:[NSValue class]]
         ? [originalTimeState[@"center"] CGPointValue].y : timeView.center.y;
@@ -513,7 +529,10 @@ static void LCRestoreOriginalViewState(UIView *view) {
         timeView.transform = targetTransform;
     }
     timeView.clipsToBounds = NO;
-    CGPoint targetTimeCenter = CGPointMake(CGRectGetMidX(self.bounds), originalTimeY + effectiveTimeOffset);
+    CGPoint targetTimeCenter = timeView.superview
+        ? [self convertPoint:CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds)) toView:timeView.superview]
+        : CGPointMake(CGRectGetMidX(self.bounds), originalTimeY);
+    targetTimeCenter.y = originalTimeY + effectiveTimeOffset;
     if (fabs(timeView.center.x - targetTimeCenter.x) > 0.5 ||
         fabs(timeView.center.y - targetTimeCenter.y) > 0.5) {
         timeView.center = targetTimeCenter;
@@ -537,7 +556,7 @@ static void LCRestoreOriginalViewState(UIView *view) {
         dateView.transform = CGAffineTransformIdentity;
         dateView.clipsToBounds = NO;
         if (kClockStyle == 1 || kClockStyle == 2) {
-            CGRect timeRect = [timeView.superview convertRect:timeView.frame toView:dateView.superview];
+            CGRect timeRect = [timeView convertRect:timeView.bounds toView:dateView.superview];
             CGFloat dateY = CGRectGetMinY(timeRect) - (CGRectGetHeight(dateView.bounds) * 0.5) - 7.0;
             CGPoint targetCenter = CGPointMake(CGRectGetMidX(timeRect), dateY + effectiveDateOffset);
             if (fabs(dateView.center.x - targetCenter.x) > 0.5 ||
@@ -548,7 +567,11 @@ static void LCRestoreOriginalViewState(UIView *view) {
             NSDictionary *originalDateState = objc_getAssociatedObject(dateView, &kLCOriginalViewStateKey);
             CGFloat originalDateY = [originalDateState[@"center"] isKindOfClass:[NSValue class]]
                 ? [originalDateState[@"center"] CGPointValue].y : dateView.center.y;
-            dateView.center = CGPointMake(CGRectGetMidX(self.bounds), originalDateY + kDateOffsetY);
+            CGPoint targetDateCenter = dateView.superview
+                ? [self convertPoint:CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds)) toView:dateView.superview]
+                : CGPointMake(CGRectGetMidX(self.bounds), originalDateY);
+            targetDateCenter.y = originalDateY + kDateOffsetY;
+            dateView.center = targetDateCenter;
         }
     }
 
@@ -560,6 +583,7 @@ static void LCRestoreOriginalViewState(UIView *view) {
 
 - (void)layoutSubviews {
     %orig;
+    LS10LockScreenDidLayout(self);
     if (!kEnabled) {
         return;
     }
@@ -587,6 +611,7 @@ static void PreferencesChangedCallback(CFNotificationCenterRef center, void *obs
 
 %ctor {
     LoadPreferences();
+    LS10SetEnabled(YES);
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
                                     NULL,
                                     PreferencesChangedCallback,
