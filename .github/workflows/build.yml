@@ -98,8 +98,49 @@ jobs:
           ls -lh "$DEB"
           dpkg-deb --info "$DEB"
           test "$(dpkg-deb -f "$DEB" Package)" = "com.timoxxxaaa.lockclock27"
-          test "$(dpkg-deb -f "$DEB" Version)" = "1.6.4"
+          test "$(dpkg-deb -f "$DEB" Version)" = "1.6.5"
           test "$(dpkg-deb -f "$DEB" Architecture)" = "iphoneos-arm"
+
+          # Verify the actual installed payload, not just package metadata.
+          VERIFY_DIR="$(mktemp -d)"
+          trap 'rm -rf "$VERIFY_DIR"' EXIT
+          dpkg-deb --extract "$DEB" "$VERIFY_DIR"
+          PREF_BUNDLE="$VERIFY_DIR/Library/PreferenceBundles/LockClock27Prefs.bundle"
+          test -f "$PREF_BUNDLE/Info.plist"
+          test -f "$PREF_BUNDLE/LockClock27Prefs"
+          test -f "$PREF_BUNDLE/Root.plist"
+          test -f "$VERIFY_DIR/Library/PreferenceLoader/Preferences/LockClock27Prefs.plist"
+          test -f "$VERIFY_DIR/Library/MobileSubstrate/DynamicLibraries/LockClock27.dylib"
+          test -f "$VERIFY_DIR/Library/MobileSubstrate/DynamicLibraries/LockClock27.plist"
+          python3 - "$PREF_BUNDLE/Info.plist" "$PREF_BUNDLE/Root.plist" "$VERIFY_DIR/Library/PreferenceLoader/Preferences/LockClock27Prefs.plist" "$VERIFY_DIR/Library/MobileSubstrate/DynamicLibraries/LockClock27.plist" <<'PY'
+          import plistlib
+          import sys
+
+          def read(path):
+              with open(path, "rb") as stream:
+                  return plistlib.load(stream)
+
+          info = read(sys.argv[1])
+          assert info.get("CFBundleExecutable") == "LockClock27Prefs", info
+          assert info.get("CFBundleIdentifier") == "com.timofey.lockclock27prefs", info
+          assert info.get("CFBundlePackageType") == "BNDL", info
+          assert info.get("NSPrincipalClass") == "LC27RootListController", info
+
+          root = read(sys.argv[2])
+          specifiers = root.get("items")
+          assert isinstance(specifiers, list) and specifiers, root
+          style = next(item for item in specifiers if item.get("key") == "clockStyle")
+          assert style.get("validValues") == [0, 1, 2], style
+
+          entry = read(sys.argv[3]).get("entry", {})
+          assert entry.get("bundle") == "LockClock27Prefs", entry
+          assert entry.get("detail") == "LC27RootListController", entry
+
+          filter_plist = read(sys.argv[4])
+          bundles = filter_plist.get("Filter", {}).get("Bundles", [])
+          assert "com.apple.springboard" in bundles, filter_plist
+          print("Preference bundle, settings entry, profile list and SpringBoard filter verified.")
+          PY
 
       - name: Upload DEB artifact
         uses: actions/upload-artifact@v4
@@ -160,4 +201,4 @@ jobs:
           publish_branch: gh-pages
           publish_dir: ./apt-repo
           force_orphan: false
-          commit_message: "Publish LockClock27 test package 1.6.4 (${{ github.sha }})"
+          commit_message: "Publish LockClock27 test package 1.6.5 (${{ github.sha }})"
