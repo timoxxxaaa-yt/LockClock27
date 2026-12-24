@@ -48,7 +48,6 @@ static CGFloat kDateOffsetY = 87.0;
 static BOOL kHideCameraGrabber = NO;
 static __weak SBFLockScreenDateView *activeDateView = nil;
 static char kLCOriginalViewStateKey;
-static char kLCAppliedDateKey;
 static char kLCAppliedVisualStyleKey;
 static NSString *gLCSystemDateCache = nil;
 static NSString *gLCShortDateCache = nil;
