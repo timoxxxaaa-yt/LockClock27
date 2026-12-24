@@ -386,9 +386,14 @@ static void LSAlignCenterY(UIView *moving, UIView *dateRef) {
 
         CGPoint p = CGPointMake(CGRectGetMidX(r), CGRectGetMidY(r));
         CGPoint target = [coord convertPoint:p toView:moving.superview];
-        if (fabs(moving.center.x - target.x) > 0.5 ||
-            fabs(moving.center.y - target.y) > 0.5) {
-            moving.center = target;
+
+        // LockScreen18 aligns the charging indicator vertically only.
+        // Preserve its native horizontal position to avoid shifting the date
+        // composition when SpringBoard toggles the charging view.
+        CGPoint current = moving.center;
+        if (fabs(current.y - target.y) > 0.5) {
+            current.y = target.y;
+            moving.center = current;
         }
     } @finally {
         gBatteryAligning = NO;
@@ -651,125 +656,6 @@ static void LSQueueBootEnsure(void) {
 %end
 %end
 
-%group LS10DateAndLockScreenHooks
-
-%hook SBFLockScreenDateView
-- (void)layoutSubviews {
-    %orig;
-    gDateView = self;
-    self.clipsToBounds = NO;
-    if (!gOverlayEnabled) {
-        LSSetOverlaysHidden(YES);
-        return;
-    }
-    if (!LSIsLockedNow() || gUnlocking || gCameraVisible || gPasscodeVisible) {
-        LSSetOverlaysHidden(YES);
-        return;
-    }
-    UIView *container = LSScreenContainer(self);
-    LSEnsureOverlays(container);
-    UIView *root = gLockVC ? gLockVC.view : container;
-    LSRepositionBattery(root, self);
-    LSQueueBatteryReposition(root, self);
-}
-- (void)didMoveToWindow {
-    %orig;
-    gDateView = self;
-    if (gOverlayEnabled && LSIsLockedNow() && !gCameraVisible && !gPasscodeVisible) {
-        UIView *container = LSScreenContainer(self);
-        LSEnsureOverlays(container);
-        LSSetOverlaysHidden(NO);
-        LSRepositionBattery(container, self);
-    }
-}
-%end
-
-%hook SBLockScreenView
-- (void)layoutSubviews {
-    %orig;
-    if (!gOverlayEnabled || gCameraVisible || gPasscodeVisible) {
-        LSSetOverlaysHidden(YES);
-        return;
-    }
-    UIView *container = LSScreenContainer(self);
-    LSEnsureOverlays(container);
-    UIView *root = gLockVC ? gLockVC.view : self;
-    LSRepositionBattery(root, gDateView);
-}
-%end
-
-%hook SBLockScreenViewController
-- (void)passcodeViewDidBecomeActive:(BOOL)active forController:(id)controller {
-    %orig;
-    // This is SpringBoard's authoritative passcode-overlay lifecycle callback
-    // on iOS 9. Do not rely solely on guessing the keypad's private class name.
-    LSSetPasscodeVisible(active);
-}
-- (void)viewDidLayoutSubviews {
-    %orig;
-    gLockVC = (SBLockScreenViewController *)self;
-    if (!gOverlayEnabled || gCameraVisible || gPasscodeVisible) {
-        LSSetOverlaysHidden(YES);
-        return;
-    }
-    UIView *container = LSScreenContainer(self.view);
-    LSEnsureOverlays(container);
-    LSRepositionBattery(self.view, gDateView);
-    LSQueueBatteryReposition(self.view, gDateView);
-}
-- (void)viewWillDisappear:(BOOL)animated {
-    %orig;
-    gLockVC = (SBLockScreenViewController *)self;
-    LSSetOverlaysHidden(YES);
-    // Passcode presentation can trigger this transition before the keypad is attached.
-    // Delay hiding the lock screen and inspect the actual visible view hierarchy first.
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        BOOL passcodeVisible = NO;
-        for (UIWindow *window in [UIApplication sharedApplication].windows) {
-            if (LSContainsVisiblePasscodeView(window)) { passcodeVisible = YES; break; }
-        }
-        if (passcodeVisible) LSSetPasscodeVisible(YES);
-        else if (!gPasscodeVisible) LSHideLockScreenSystemUI(YES);
-    });
-}
-- (void)viewDidDisappear:(BOOL)animated {
-    %orig;
-    LSSetOverlaysHidden(YES);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        BOOL passcodeVisible = NO;
-        for (UIWindow *window in [UIApplication sharedApplication].windows) {
-            if (LSContainsVisiblePasscodeView(window)) { passcodeVisible = YES; break; }
-        }
-        if (passcodeVisible) LSSetPasscodeVisible(YES);
-        else if (!gPasscodeVisible) LSHideLockScreenSystemUI(YES);
-    });
-}
-- (void)viewWillAppear:(BOOL)animated {
-    %orig;
-    gBootEnsureAttempts = 0;
-    gLockVC = (SBLockScreenViewController *)self;
-    if (!gOverlayEnabled) {
-        LSHideLockScreenSystemUI(NO);
-        LSSetOverlaysHidden(YES);
-        return;
-    }
-    if (LSIsLockedNow() && !gCameraVisible && !gPasscodeVisible) {
-        LSHideLockScreenSystemUI(NO);
-        UIView *container = LSScreenContainer(self.view);
-        LSEnsureOverlays(container);
-        LSSetOverlaysHidden(NO);
-        LSRepositionBattery(self.view, gDateView);
-        LSQueueBootEnsure();
-    }
-}
-- (void)activateCamera {
-    gCameraVisible = YES;
-    LSSetOverlaysHidden(YES);
-    %orig;
-}
-%end
-%end
-
 %group LS10CameraHooks
 %hook SBLockScreenCameraController
 - (void)viewWillAppear:(BOOL)animated {
@@ -1010,7 +896,9 @@ void LS10DateViewDidLayout(UIView *dateView) {
     }
     UIView *container = LSScreenContainer(dateView);
     LSEnsureOverlays(container);
-    LSRepositionBattery(gLockVC ? gLockVC.view : container, dateView);
+    UIView *root = gLockVC ? gLockVC.view : container;
+    LSRepositionBattery(root, dateView);
+    LSQueueBatteryReposition(root, dateView);
 }
 
 void LS10LockScreenDidLayout(UIView *lockView) {
@@ -1024,12 +912,13 @@ void LS10LockScreenDidLayout(UIView *lockView) {
     }
     UIView *container = LSScreenContainer(lockView);
     LSEnsureOverlays(container);
-    LSRepositionBattery(gLockVC ? gLockVC.view : lockView, gDateView);
+    UIView *root = gLockVC ? gLockVC.view : lockView;
+    LSRepositionBattery(root, gDateView);
+    LSQueueBatteryReposition(root, gDateView);
 }
 
 %ctor {
     @autoreleasepool {
-        %init(LS10DateAndLockScreenHooks);
         %init(LS10SpringBoardHooks);
         if (NSClassFromString(@"_UIGlintyStringView")) %init(LS10GlintyHooks);
         if (NSClassFromString(@"SBLockScreenSliderView")) %init(LS10SliderHooks);
