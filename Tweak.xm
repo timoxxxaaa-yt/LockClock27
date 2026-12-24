@@ -206,14 +206,14 @@ static void ApplyClockVisualStyle(UIView *timeView, UIView *dateView, UILabel *t
             glassShadowOpacity = 0.12;
             glassShadowRadius = 2.0;
             break;
-        case 1: // iOS 16
-            targetFont = LCClockFont(95.0, @"HelveticaNeue-Bold");
+        case 1: // iOS 16 compact inline clock
+            targetFont = LCClockFont(18.0, @"HelveticaNeue-Bold");
             glassShadowOpacity = 0.16;
             glassShadowRadius = 2.5;
             break;
-        case 2: // iOS 27
+        case 2: // iOS 27 compact inline clock
         default:
-            targetFont = LCClockFont(95.0, @"HelveticaNeue-Medium");
+            targetFont = LCClockFont(18.0, @"HelveticaNeue-Medium");
             glassShadowOpacity = 0.32;
             glassShadowRadius = 4.0;
             break;
@@ -297,6 +297,82 @@ static void LCApplyShortDate(UIView *dateView, UILabel *dateLabel) {
     }
 }
 
+static NSString *LCTextForView(UIView *view, UILabel *label) {
+    if (label.text.length) return label.text;
+    if (label.attributedText.length) return label.attributedText.string;
+    if ([view respondsToSelector:@selector(string)]) {
+        id value = [(id)view string];
+        if ([value isKindOfClass:[NSString class]]) return value;
+    }
+    return @"";
+}
+
+static UIFont *LCFontForView(UIView *view, UILabel *label) {
+    if (label.font) return label.font;
+    @try {
+        id font = [view valueForKey:@"font"];
+        if ([font isKindOfClass:[UIFont class]]) return font;
+    } @catch (NSException *exception) {
+    }
+    return [UIFont systemFontOfSize:16.0];
+}
+
+static CGSize LCMeasureText(NSString *string, UIFont *font) {
+    if (!string.length || !font) return CGSizeMake(1.0, 18.0);
+    CGSize size = [string sizeWithAttributes:@{NSFontAttributeName: font}];
+    return CGSizeMake(ceil(size.width) + 2.0, ceil(size.height) + 2.0);
+}
+
+static void LCApplyCompactInlineLayout(UIView *timeView, UIView *dateView,
+                                       UILabel *timeLabel, UILabel *dateLabel,
+                                       CGFloat verticalOffset) {
+    if (!timeView || !dateView || !timeView.superview || !dateView.superview) return;
+    UIWindow *window = timeView.window ?: dateView.window;
+    if (!window) return;
+
+    NSString *timeText = LCTextForView(timeView, timeLabel);
+    NSString *dateText = LCTextForView(dateView, dateLabel);
+    UIFont *timeFont = LCFontForView(timeView, timeLabel);
+    UIFont *dateFont = LCFontForView(dateView, dateLabel);
+    CGSize timeSize = LCMeasureText(timeText, timeFont);
+    CGSize dateSize = LCMeasureText(dateText, dateFont);
+
+    CGFloat gap = 7.0;
+    CGFloat totalWidth = timeSize.width + gap + dateSize.width;
+    CGFloat availableWidth = MAX(80.0, CGRectGetWidth(window.bounds) - 24.0);
+    if (totalWidth > availableWidth) {
+        CGFloat scale = availableWidth / totalWidth;
+        timeSize.width *= scale;
+        dateSize.width *= scale;
+        timeSize.height = MAX(timeSize.height, dateSize.height);
+        totalWidth = availableWidth;
+    }
+
+    CGFloat rowY = 44.0 + verticalOffset;
+    CGFloat left = (CGRectGetWidth(window.bounds) - totalWidth) * 0.5;
+    CGPoint timeCenterInWindow = CGPointMake(left + timeSize.width * 0.5, rowY);
+    CGPoint dateCenterInWindow = CGPointMake(left + timeSize.width + gap + dateSize.width * 0.5, rowY);
+
+    CGRect timeBounds = timeView.bounds;
+    timeBounds.size = timeSize;
+    timeView.bounds = timeBounds;
+    timeView.center = [window convertPoint:timeCenterInWindow toView:timeView.superview];
+
+    CGRect dateBounds = dateView.bounds;
+    dateBounds.size = dateSize;
+    dateView.bounds = dateBounds;
+    dateView.center = [window convertPoint:dateCenterInWindow toView:dateView.superview];
+
+    if (timeLabel && timeLabel != timeView) {
+        timeLabel.frame = timeView.bounds;
+        timeLabel.textAlignment = NSTextAlignmentCenter;
+    }
+    if (dateLabel && dateLabel != dateView) {
+        dateLabel.frame = dateView.bounds;
+        dateLabel.textAlignment = NSTextAlignmentCenter;
+    }
+}
+
 static Ivar LCFindInstanceVariable(Class cls, const char *name) {
     for (Class current = cls; current && current != [NSObject class]; current = class_getSuperclass(current)) {
         Ivar ivar = class_getInstanceVariable(current, name);
@@ -334,6 +410,8 @@ static void LCCaptureOriginalViewState(UIView *view) {
 
     NSMutableDictionary *state = [NSMutableDictionary dictionary];
     state[@"transform"] = [NSValue valueWithCGAffineTransform:view.transform];
+    state[@"bounds"] = [NSValue valueWithCGRect:view.bounds];
+    state[@"center"] = [NSValue valueWithCGPoint:view.center];
     state[@"alpha"] = @(view.alpha);
     state[@"shadowOpacity"] = @(view.layer.shadowOpacity);
     state[@"shadowRadius"] = @(view.layer.shadowRadius);
@@ -358,6 +436,8 @@ static void LCRestoreOriginalViewState(UIView *view) {
     if (!state) return;
 
     view.transform = [state[@"transform"] CGAffineTransformValue];
+    if (state[@"bounds"]) view.bounds = [state[@"bounds"] CGRectValue];
+    if (state[@"center"]) view.center = [state[@"center"] CGPointValue];
     view.alpha = [state[@"alpha"] floatValue];
     view.layer.shadowOpacity = [state[@"shadowOpacity"] floatValue];
     view.layer.shadowRadius = [state[@"shadowRadius"] floatValue];
@@ -465,20 +545,23 @@ static void LCScheduleMinuteRefresh(void) {
     LCCaptureOriginalViewState(dateLabel);
     ApplyClockVisualStyle(timeView, dateView, timeLabel, dateLabel);
 
-    CGFloat originalTimeY = timeView.center.y;
-    CGFloat originalDateY = dateView ? dateView.center.y : 0.0;
-
-    // Size is applied through the font; height is a restrained geometric adjustment.
-    // Avoid the previous 3x vertical stretch that distorted the native numerals.
-    CGFloat verticalScale = (kClockStyle == 2 && kClockLengthEnabled)
-        ? 1.0 + ((kClockHeight - 1.0) * 0.10) : 1.0;
-    timeView.transform = CGAffineTransformMakeScale(1.0, verticalScale);
-    timeView.center = CGPointMake(CGRectGetMidX(self.bounds), originalTimeY + kTimeOffsetY);
-    if (dateView) {
+    if ((kClockStyle == 1 || kClockStyle == 2) && dateView) {
+        // iOS 16 and iOS 27 use the same compact top-row geometry:
+        // time first, date immediately after it. Only the date format differs.
+        timeView.transform = CGAffineTransformIdentity;
         dateView.transform = CGAffineTransformIdentity;
-        // iOS 16 and iOS 27 share the same native date/clock geometry.
-        // Only their date strings differ.
-        dateView.center = CGPointMake(CGRectGetMidX(self.bounds), originalDateY + kDateOffsetY);
+        LCApplyCompactInlineLayout(timeView, dateView, timeLabel, dateLabel,
+                                   (kTimeOffsetY + kDateOffsetY) * 0.5);
+    } else {
+        CGFloat originalTimeY = timeView.center.y;
+        CGFloat originalDateY = dateView ? dateView.center.y : 0.0;
+        CGFloat verticalScale = 1.0;
+        timeView.transform = CGAffineTransformMakeScale(1.0, verticalScale);
+        timeView.center = CGPointMake(CGRectGetMidX(self.bounds), originalTimeY + kTimeOffsetY);
+        if (dateView) {
+            dateView.transform = CGAffineTransformIdentity;
+            dateView.center = CGPointMake(CGRectGetMidX(self.bounds), originalDateY + kDateOffsetY);
+        }
     }
 
     LS10DateViewDidLayout(self);
