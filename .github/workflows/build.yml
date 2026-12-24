@@ -25,7 +25,7 @@ jobs:
       - name: Verify runner dependencies
         run: |
           set -e
-          for command in git curl unzip xz bzip2 fakeroot dpkg-deb dpkg-scanpackages perl make python3 convert identify; do
+          for command in git curl unzip xz bzip2 fakeroot dpkg-deb dpkg-scanpackages perl make python3 convert identify file strings; do
             command -v "$command" >/dev/null || {
               echo "ERROR: required runner command not found: $command"
               exit 1
@@ -83,6 +83,43 @@ jobs:
           /home/runner/theos/toolchain/linux/iphone/bin/clang++ --version
 
       # Keep the armv7 package compatible with the iOS 7.0 deployment target.
+      - name: Preflight lockscreen source invariants
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          tweak = Path("Tweak.xm").read_text()
+          ls10 = Path("LS10Overlay.xm").read_text()
+          prefs = Path("preferences/LC27RootListController.m").read_text()
+
+          # iOS 9 must target the actual SpringBoard clock/date views first.
+          assert '@[@"_timeLabel", @"_legibilityTimeLabel"]' in tweak
+          assert '@[@"_dateSubtitleView", @"_dateLabel", @"_legibilityDateLabel"]' in tweak
+          assert 'LCFindDateTextRenderer(dateView)' in tweak
+          assert '(@"plusL")' in tweak
+
+          # Preference files are loaded at process start and on notification,
+          # never from SpringBoard layoutSubviews hot paths.
+          date_hook = tweak.split("%hook SBFLockScreenDateView", 1)[1].split("%end", 1)[0]
+          lock_hook = tweak.split("%hook SBLockScreenView", 1)[1].split("%end", 1)[0]
+          assert "LoadPreferences()" not in date_hook
+          assert "LoadPreferences()" not in lock_hook
+          assert tweak.count("LoadPreferences();") == 2
+
+          # LS10 should not issue a SpringBoardServices IPC on every layout.
+          assert "gPasscodeCapabilityChecked" in ls10
+          assert "gBatteryAligning" in ls10
+          assert "if (++gBootEnsureAttempts < 4)" in ls10
+          assert "gCachedBatteryView" in ls10
+
+          # The preferences bundle writes the same file and Darwin notification
+          # that the SpringBoard tweak reads.
+          assert 'com.timofey.lockclock27.plist' in prefs
+          assert 'com.timofey.lockclock27/ReloadPrefs' in prefs
+          assert 'profileChanged' in prefs
+          print("Lock-screen source invariants verified.")
+          PY
+
       - name: Build LockClock27
         env:
           THEOS: /home/runner/theos
@@ -112,6 +149,10 @@ jobs:
           test -f "$VERIFY_DIR/Library/PreferenceLoader/Preferences/LockClock27Prefs.plist"
           test -f "$VERIFY_DIR/Library/MobileSubstrate/DynamicLibraries/LockClock27.dylib"
           test -f "$VERIFY_DIR/Library/MobileSubstrate/DynamicLibraries/LockClock27.plist"
+          file "$VERIFY_DIR/Library/MobileSubstrate/DynamicLibraries/LockClock27.dylib" | grep -Eq 'Mach-O.*armv7'
+          file "$PREF_BUNDLE/LockClock27Prefs" | grep -Eq 'Mach-O.*armv7'
+          strings "$VERIFY_DIR/Library/MobileSubstrate/DynamicLibraries/LockClock27.dylib" | grep -q 'SBFLockScreenDateView'
+          strings "$VERIFY_DIR/Library/MobileSubstrate/DynamicLibraries/LockClock27.dylib" | grep -q '_timeLabel'
           python3 - "$PREF_BUNDLE/Info.plist" "$PREF_BUNDLE/Root.plist" "$VERIFY_DIR/Library/PreferenceLoader/Preferences/LockClock27Prefs.plist" "$VERIFY_DIR/Library/MobileSubstrate/DynamicLibraries/LockClock27.plist" <<'PY'
           import plistlib
           import sys
