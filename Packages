@@ -5,10 +5,10 @@ Maintainer: Timoxxxaaa
 Installed-Size: 272
 Depends: mobilesubstrate (>= 0.9.5000), preferenceloader
 Filename: debs/com.timoxxxaaa.lockclock27_1.6.10_iphoneos-arm.deb
-Size: 52278
-MD5sum: bdb1ef402dd5ff631b06c16ea6155eb1
-SHA1: 51be9bb5d14879df94ab45b40523193f112060a8
-SHA256: f553f1f5708117d42cb60ad510d7e55b8daddb234a94db49190a05f321ee15a7
+Size: 52134
+MD5sum: cb4fce7d96ce98042492fd5998acd9c7
+SHA1: 5669b0abbff985799fb061cb23b4d5f22919cb4c
+SHA256: 7ee80dd1bae7c39eb434541779ede2a1126243bdb01d22fe567e2d2fc10a9d0a
 Section: Tweaks
 Description: Three lock screen clock profiles with a non-blocking LockScreen18 overlay for legacy iOS devices.
 Author: Timoxxxaaa
