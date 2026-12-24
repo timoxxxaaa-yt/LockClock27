@@ -9,11 +9,16 @@
 
 @interface SBLockScreenView : UIView
 @property (nonatomic, readonly) UIScrollView *scrollView;
+@property (nonatomic, readonly) UIView *batteryChargingView;
 @end
 
 @interface SBLockScreenViewController : UIViewController
 @property (nonatomic, readonly) SBLockScreenView *lockScreenView;
 - (void)activateCamera;
+- (void)passcodeViewDidBecomeActive:(BOOL)active forController:(id)controller;
+@end
+
+@interface SBLockScreenPasscodeOverlayViewController : UIViewController
 @end
 
 @interface SBLockScreenManager : NSObject
@@ -362,6 +367,17 @@ static void LSRepositionBattery(UIView *root, UIView *dateView) {
     }
     UIView *lockRoot = gLockVC ? gLockVC.view : root;
     if (!lockRoot) return;
+
+    // iOS 9 exposes the charging UI directly on SBLockScreenView. Move the
+    // whole charging container so its text and battery graphic stay together.
+    UIView *lockScreen = gLockVC ? LSSafeValue(gLockVC, @"lockScreenView") : nil;
+    UIView *chargingView = lockScreen ? LSSafeValue(lockScreen, @"batteryChargingView") : nil;
+    if (chargingView && chargingView.window) {
+        LSAlignCenterY(chargingView, dateRef);
+        chargingView.hidden = gPasscodeVisible || gCameraVisible || gUnlocking;
+        return;
+    }
+
     UIView *battery = LSFindBatteryLabel(lockRoot, dateRef);
     if (!battery) {
         UIWindow *win = lockRoot.window ?: dateView.window;
@@ -605,6 +621,12 @@ static void LSQueueBootEnsure(void) {
 %end
 
 %hook SBLockScreenViewController
+- (void)passcodeViewDidBecomeActive:(BOOL)active forController:(id)controller {
+    %orig;
+    // This is SpringBoard's authoritative passcode-overlay lifecycle callback
+    // on iOS 9. Do not rely solely on guessing the keypad's private class name.
+    LSSetPasscodeVisible(active);
+}
 - (void)viewDidLayoutSubviews {
     %orig;
     gLockVC = (SBLockScreenViewController *)self;
@@ -724,6 +746,25 @@ static void LSQueueBootEnsure(void) {
 - (void)willMoveToWindow:(UIWindow *)newWindow {
     %orig;
     if (newWindow == nil) LSSetPasscodeVisible(NO);
+}
+%end
+
+%hook SBLockScreenPasscodeOverlayViewController
+- (void)viewWillAppear:(BOOL)animated {
+    %orig;
+    LSSetPasscodeVisible(YES);
+}
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    LSSetPasscodeVisible(YES);
+}
+- (void)viewWillDisappear:(BOOL)animated {
+    %orig;
+    LSSetPasscodeVisible(NO);
+}
+- (void)viewDidDisappear:(BOOL)animated {
+    %orig;
+    LSSetPasscodeVisible(NO);
 }
 %end
 %end
@@ -895,7 +936,8 @@ void LS10LockScreenDidLayout(UIView *lockView) {
         // Do not treat the generic passcode container as an active passcode screen.
         // The keypad hook below detects the actual passcode-entry UI.
         if (NSClassFromString(@"SBUIPasscodeLockViewWithKeypad")) %init(LS10KeypadPasscodeHooks);
-        if (NSClassFromString(@"SBLockScreenPasscodeView")) %init(LS10LegacyPasscodeHooks);
+        if (NSClassFromString(@"SBLockScreenPasscodeView") ||
+            NSClassFromString(@"SBLockScreenPasscodeOverlayViewController")) %init(LS10LegacyPasscodeHooks);
         [[NSNotificationCenter defaultCenter] addObserverForName:@"com.apple.springboard.lockcomplete"
                                                           object:nil
                                                            queue:[NSOperationQueue mainQueue]
