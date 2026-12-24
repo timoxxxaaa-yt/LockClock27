@@ -31,6 +31,7 @@ extern void LS10LockScreenDidLayout(UIView *lockView);
 - (void)setAdjustsFontSizeToFitWidth:(BOOL)adjusts;
 - (void)setMinimumScaleFactor:(CGFloat)scale;
 - (void)setLineBreakMode:(NSLineBreakMode)lineBreakMode;
+- (void)setTextAlignment:(NSTextAlignment)textAlignment;
 @end
 
 static BOOL kEnabled = YES;
@@ -379,6 +380,8 @@ static void LCApplyCenteredTextAlignment(UIView *view) {
     if (!view) return;
     if ([view isKindOfClass:[UILabel class]]) {
         ((UILabel *)view).textAlignment = NSTextAlignmentCenter;
+    } else if ([view respondsToSelector:@selector(setTextAlignment:)]) {
+        [(id)view setTextAlignment:NSTextAlignmentCenter];
     }
     for (UIView *subview in [view.subviews copy]) {
         LCApplyCenteredTextAlignment(subview);
@@ -547,6 +550,8 @@ static void LCRestoreOriginalViewState(UIView *view) {
             originalTimeCenterInLock.y + kLockScreenStackDropY + effectiveTimeOffset
         );
 
+        // Resize while the transform is identity, then apply vertical scaling.
+        LCExpandDirectChildToLockScreenWidth(timeView, self);
         CGFloat verticalScale = (kClockStyle == 2 && kClockLengthEnabled)
             ? 1.0 + ((kClockHeight - 1.0) * 0.10) : 1.0;
         CGAffineTransform targetTransform = CGAffineTransformMakeScale(1.0, verticalScale);
@@ -554,7 +559,6 @@ static void LCRestoreOriginalViewState(UIView *view) {
             timeView.transform = targetTransform;
         }
         timeView.clipsToBounds = NO;
-        LCExpandDirectChildToLockScreenWidth(timeView, self);
         timeView.center = [self convertPoint:targetTimeCenterInLock toView:timeParent];
     }
 
