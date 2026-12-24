@@ -22,9 +22,12 @@
 @interface SBLockScreenView : UIView
 @end
 
-extern void LS10SetEnabled(BOOL enabled);
-extern void LS10DateViewDidLayout(UIView *dateView);
-extern void LS10LockScreenDidLayout(UIView *lockView);
+// Emergency compatibility isolation: the legacy LS10 lock-screen overlay is temporarily
+// excluded from the SpringBoard injection on iOS 7-9. Keep clock styling active without
+// installing its private lock-screen and unlock-flow hooks.
+static void LS10SetEnabled(BOOL enabled) { (void)enabled; }
+static void LS10DateViewDidLayout(UIView *dateView) { (void)dateView; }
+static void LS10LockScreenDidLayout(UIView *lockView) { (void)lockView; }
 
 static BOOL kEnabled = YES;
 static BOOL kLS10Enabled = YES;
