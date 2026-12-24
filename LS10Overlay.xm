@@ -21,6 +21,9 @@
 @interface SBLockScreenPasscodeOverlayViewController : UIViewController
 @end
 
+@interface SBUIPasscodeViewWithLockScreenStyle : UIView
+@end
+
 @interface SBLockScreenManager : NSObject
 + (instancetype)sharedInstance;
 @property (nonatomic, readonly) BOOL isUILocked;
@@ -748,7 +751,9 @@ static void LSQueueBootEnsure(void) {
     if (newWindow == nil) LSSetPasscodeVisible(NO);
 }
 %end
+%end
 
+%group LS10PasscodeOverlayHooks
 %hook SBLockScreenPasscodeOverlayViewController
 - (void)viewWillAppear:(BOOL)animated {
     %orig;
@@ -765,6 +770,23 @@ static void LSQueueBootEnsure(void) {
 - (void)viewDidDisappear:(BOOL)animated {
     %orig;
     LSSetPasscodeVisible(NO);
+}
+%end
+%end
+
+%group LS10PasscodeStyleViewHooks
+%hook SBUIPasscodeViewWithLockScreenStyle
+- (void)layoutSubviews {
+    %orig;
+    LSSetPasscodeVisible(self.window != nil && !self.hidden && self.alpha > 0.01);
+}
+- (void)didMoveToWindow {
+    %orig;
+    LSSetPasscodeVisible(self.window != nil && !self.hidden && self.alpha > 0.01);
+}
+- (void)willMoveToWindow:(UIWindow *)newWindow {
+    %orig;
+    if (newWindow == nil) LSSetPasscodeVisible(NO);
 }
 %end
 %end
@@ -936,8 +958,9 @@ void LS10LockScreenDidLayout(UIView *lockView) {
         // Do not treat the generic passcode container as an active passcode screen.
         // The keypad hook below detects the actual passcode-entry UI.
         if (NSClassFromString(@"SBUIPasscodeLockViewWithKeypad")) %init(LS10KeypadPasscodeHooks);
-        if (NSClassFromString(@"SBLockScreenPasscodeView") ||
-            NSClassFromString(@"SBLockScreenPasscodeOverlayViewController")) %init(LS10LegacyPasscodeHooks);
+        if (NSClassFromString(@"SBLockScreenPasscodeView")) %init(LS10LegacyPasscodeHooks);
+        if (NSClassFromString(@"SBLockScreenPasscodeOverlayViewController")) %init(LS10PasscodeOverlayHooks);
+        if (NSClassFromString(@"SBUIPasscodeViewWithLockScreenStyle")) %init(LS10PasscodeStyleViewHooks);
         [[NSNotificationCenter defaultCenter] addObserverForName:@"com.apple.springboard.lockcomplete"
                                                           object:nil
                                                            queue:[NSOperationQueue mainQueue]
