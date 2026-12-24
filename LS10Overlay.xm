@@ -205,10 +205,14 @@ static void LSHideLockScreenSystemUI(BOOL hide) {
         LSForceNativeSliderVisible(gNativeGlintyView);
         LSForceNativeSliderVisible(gNativeSliderView);
     }
+    // Never hide the lock-screen root view: it also contains the wallpaper,
+    // theme-provided elements, widgets and other third-party lock-screen UI.
+    // Hide only the native date view that LS10 actually replaces.
     UIView *view = gLockVC ? gLockVC.view : nil;
-    if (view) {
-        view.hidden = hide;
-        view.alpha = hide ? 0.0 : 1.0;
+    if (!hide && view && view.hidden) {
+        // Recover from older builds that may have left the parent view hidden.
+        view.hidden = NO;
+        view.alpha = 1.0;
     }
     if (gDateView) {
         gDateView.hidden = hide;
@@ -915,6 +919,7 @@ void LS10SetEnabled(BOOL enabled) {
         LSSetOverlaysHidden(YES);
         LSForceNativeSliderVisible(gNativeGlintyView);
         LSForceNativeSliderVisible(gNativeSliderView);
+        LSHideLockScreenSystemUI(NO);
         gBootEnsureAttempts = 0;
     } else if (changed) {
         gBootEnsureAttempts = 0;
