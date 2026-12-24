@@ -71,6 +71,9 @@ static __weak UIView *gCachedBatteryView = nil;
 static __weak UIView *gCachedBatterySearchRoot = nil;
 static CFAbsoluteTime gBatteryLastSearchTime = 0.0;
 static BOOL gBatteryRepositionQueued = NO;
+static BOOL gBatteryAligning = NO;
+static BOOL gPasscodeCapabilityChecked = NO;
+static BOOL gPasscodeCapabilityEnabled = YES;
 
 static void LSEnsureOverlays(UIView *container);
 static void LSSetOverlaysHidden(BOOL hidden);
@@ -182,6 +185,8 @@ static BOOL LSPasscodeIsRequiredNow(void) {
     typedef void (*LockStatusFunction)(mach_port_t, BOOL *, BOOL *);
     static ServerPortFunction serverPort = NULL;
     static LockStatusFunction lockStatus = NULL;
+    if (gPasscodeCapabilityChecked) return gPasscodeCapabilityEnabled;
+
     static BOOL attemptedLoad = NO;
     if (!attemptedLoad) {
         attemptedLoad = YES;
@@ -191,15 +196,25 @@ static BOOL LSPasscodeIsRequiredNow(void) {
             lockStatus = (LockStatusFunction)dlsym(handle, "SBGetScreenLockStatus");
         }
     }
-    if (!serverPort || !lockStatus) return NO;
+
+    // If the private API cannot be resolved, fail closed: leave SpringBoard's
+    // native unlock control untouched instead of risking a broken passcode flow.
+    if (!serverPort || !lockStatus) {
+        gPasscodeCapabilityEnabled = YES;
+        gPasscodeCapabilityChecked = YES;
+        return YES;
+    }
+
     BOOL locked = NO;
     BOOL passcodeEnabled = NO;
     lockStatus(serverPort(), &locked, &passcodeEnabled);
-    // Treat any configured device passcode as protected. During the wake /
-    // unlock transition SpringBoard may briefly report lockStatus=NO; using
-    // that transient value here can let LS10 replace the native slider.
     (void)locked;
-    return passcodeEnabled;
+
+    // Passcode capability normally changes only after Settings causes a
+    // SpringBoard restart. Cache it so layoutSubviews never performs a MIG call.
+    gPasscodeCapabilityEnabled = passcodeEnabled;
+    gPasscodeCapabilityChecked = YES;
+    return gPasscodeCapabilityEnabled;
 }
 
 static void LSHideLockScreenSystemUI(BOOL hide) {
@@ -354,18 +369,30 @@ static UIView *LSFindDateReference(UIView *dateView) {
 }
 
 static void LSAlignCenterY(UIView *moving, UIView *dateRef) {
-    if (!moving || !moving.superview || !dateRef) return;
-    moving.transform = CGAffineTransformIdentity;
-    UIView *coord = moving.window ?: dateRef.window;
-    if (!coord) coord = gLockVC.view ?: dateRef.superview;
-    if (!coord) return;
-    CGRect r = [dateRef convertRect:dateRef.bounds toView:coord];
-    if (CGRectIsNull(r) || CGRectIsEmpty(r)) return;
-    CGPoint p = CGPointMake(CGRectGetMidX(r), CGRectGetMidY(r));
-    CGPoint p2 = [coord convertPoint:p toView:moving.superview];
-    CGRect f = moving.frame;
-    f.origin.y = p2.y - f.size.height * 0.5;
-    moving.frame = f;
+    if (!moving || !moving.superview || !dateRef || gBatteryAligning) return;
+
+    gBatteryAligning = YES;
+    @try {
+        if (!CGAffineTransformIsIdentity(moving.transform)) {
+            moving.transform = CGAffineTransformIdentity;
+        }
+
+        UIView *coord = moving.window ?: dateRef.window;
+        if (!coord) coord = gLockVC.view ?: dateRef.superview;
+        if (!coord) return;
+
+        CGRect r = [dateRef convertRect:dateRef.bounds toView:coord];
+        if (CGRectIsNull(r) || CGRectIsEmpty(r)) return;
+
+        CGPoint p = CGPointMake(CGRectGetMidX(r), CGRectGetMidY(r));
+        CGPoint target = [coord convertPoint:p toView:moving.superview];
+        if (fabs(moving.center.x - target.x) > 0.5 ||
+            fabs(moving.center.y - target.y) > 0.5) {
+            moving.center = target;
+        }
+    } @finally {
+        gBatteryAligning = NO;
+    }
 }
 
 static void LSRepositionBattery(UIView *root, UIView *dateView) {
@@ -560,7 +587,7 @@ static void LSQueueBootEnsure(void) {
 
         SBLockScreenManager *manager = LSManager();
         if (!manager) {
-            if (++gBootEnsureAttempts < 8) LSQueueBootEnsure();
+            if (++gBootEnsureAttempts < 4) LSQueueBootEnsure();
             return;
         }
         if (!manager.isUILocked) {
@@ -570,21 +597,21 @@ static void LSQueueBootEnsure(void) {
 
         SBLockScreenViewController *controller = manager.lockScreenViewController;
         if (!controller || !controller.isViewLoaded || !controller.view.window) {
-            if (++gBootEnsureAttempts < 8) LSQueueBootEnsure();
+            if (++gBootEnsureAttempts < 4) LSQueueBootEnsure();
             return;
         }
 
         gLockVC = controller;
         UIView *container = LSScreenContainer(controller.view);
         if (!container || CGRectIsEmpty(container.bounds)) {
-            if (++gBootEnsureAttempts < 8) LSQueueBootEnsure();
+            if (++gBootEnsureAttempts < 4) LSQueueBootEnsure();
             return;
         }
 
         LSEnsureOverlays(container);
         BOOL ready = topLockIconView.superview == container && pressHomeLabel.superview == container;
         if (!ready) {
-            if (++gBootEnsureAttempts < 8) LSQueueBootEnsure();
+            if (++gBootEnsureAttempts < 4) LSQueueBootEnsure();
             return;
         }
 
