@@ -388,13 +388,19 @@ static void LCApplyCenteredTextAlignment(UIView *view) {
     }
 }
 
-static void LCExpandDirectChildToLockScreenWidth(UIView *view, UIView *lockView) {
-    if (!view || !lockView || view.superview != lockView) return;
-    CGRect frame = view.frame;
-    CGFloat width = MAX(1.0, CGRectGetWidth(lockView.bounds) - 16.0);
-    frame.size.width = width;
-    frame.origin.x = (CGRectGetWidth(lockView.bounds) - width) * 0.5;
-    view.frame = frame;
+static void LCExpandViewToLockScreenWidthAndCenter(UIView *view, UIView *lockView) {
+    if (!view || !view.superview || !lockView) return;
+
+    UIView *parent = view.superview;
+    CGPoint oldCenterInLock = [parent convertPoint:view.center toView:lockView];
+
+    CGRect bounds = view.bounds;
+    bounds.size.width = MAX(1.0, CGRectGetWidth(lockView.bounds) - 16.0);
+    view.bounds = bounds;
+    view.clipsToBounds = NO;
+
+    CGPoint centeredInLock = CGPointMake(CGRectGetMidX(lockView.bounds), oldCenterInLock.y);
+    view.center = [lockView convertPoint:centeredInLock toView:parent];
 }
 
 static void LCConfigureTimeTextFit(UIView *view) {
@@ -561,7 +567,7 @@ static void LCRestoreOriginalViewState(UIView *view) {
         );
 
         // Resize while the transform is identity, then apply vertical scaling.
-        LCExpandDirectChildToLockScreenWidth(timeView, self);
+        LCExpandViewToLockScreenWidthAndCenter(timeView, self);
         CGFloat verticalScale = (kClockStyle == 2 && kClockLengthEnabled)
             ? 1.0 + ((kClockHeight - 1.0) * 0.10) : 1.0;
         CGAffineTransform targetTransform = CGAffineTransformMakeScale(1.0, verticalScale);
@@ -575,7 +581,7 @@ static void LCRestoreOriginalViewState(UIView *view) {
     if (dateView && dateView.superview) {
         dateView.transform = CGAffineTransformIdentity;
         dateView.clipsToBounds = NO;
-        LCExpandDirectChildToLockScreenWidth(dateView, self);
+        LCExpandViewToLockScreenWidthAndCenter(dateView, self);
 
         CGFloat dateCenterYInLock = 0.0;
         if (kClockStyle == 1 || kClockStyle == 2) {
@@ -598,14 +604,13 @@ static void LCRestoreOriginalViewState(UIView *view) {
         CGPoint targetDateCenterInLock = CGPointMake(CGRectGetMidX(self.bounds), dateCenterYInLock);
         dateView.center = [self convertPoint:targetDateCenterInLock toView:dateView.superview];
 
-        // If the date renderer is a label inside the date container, keep its
-        // own text bounds centered as well.
-        if (dateRenderer && dateRenderer.superview == dateView) {
-            CGRect rendererFrame = dateRenderer.frame;
-            CGFloat rendererWidth = MAX(CGRectGetWidth(dateView.bounds), CGRectGetWidth(self.bounds) - 16.0);
-            rendererFrame.size.width = rendererWidth;
-            rendererFrame.origin.x = (CGRectGetWidth(dateView.bounds) - rendererWidth) * 0.5;
-            dateRenderer.frame = rendererFrame;
+        // The actual iOS 9 date renderer is often nested below a private
+        // legibility container. Expand and center it independently so a short
+        // string such as "Чт 24 дек." cannot remain left-aligned in a narrow box.
+        if (dateRenderer && dateRenderer != dateView) {
+            LCExpandViewToLockScreenWidthAndCenter(dateRenderer, self);
+            LCApplyCenteredTextAlignment(dateRenderer);
+            [dateRenderer setNeedsLayout];
         }
     }
 
