@@ -22,12 +22,11 @@
 @interface SBLockScreenView : UIView
 @end
 
-// Emergency compatibility isolation: the legacy LS10 lock-screen overlay is temporarily
-// excluded from the SpringBoard injection on iOS 7-9. Keep clock styling active without
-// installing its private lock-screen and unlock-flow hooks.
-static void LS10SetEnabled(BOOL enabled) { (void)enabled; }
-static void LS10DateViewDidLayout(UIView *dateView) { (void)dateView; }
-static void LS10LockScreenDidLayout(UIView *lockView) { (void)lockView; }
+// LS10Overlay.xm owns the legacy lock-screen implementation. Route callbacks
+// and preference changes to that implementation instead of local no-op stubs.
+extern void LS10SetEnabled(BOOL enabled);
+extern void LS10DateViewDidLayout(UIView *dateView);
+extern void LS10LockScreenDidLayout(UIView *lockView);
 
 static BOOL kEnabled = YES;
 static BOOL kLS10Enabled = YES;
@@ -379,46 +378,8 @@ static void LCRestoreOriginalViewState(UIView *view) {
 }
 
 
-static void LCRefreshClockNow(void) {
-    SBFLockScreenDateView *view = activeDateView;
-    if (!view) return;
-    if ([view respondsToSelector:@selector(updateFormat)]) {
-        [view updateFormat];
-    }
-
-    // Some legacy iOS 9 builds cache the time string inside _UILegibilityLabel.
-    // Refresh that backing string explicitly after asking SpringBoard to reformat.
-    UIView *timeView = LCViewForIvarNames(view, @[@"_legibilityTimeLabel", @"_timeLabel"]);
-    UILabel *timeLabel = LCFindInnerLabel(timeView);
-    NSDateFormatter *timeFormatter = [[NSDateFormatter alloc] init];
-    timeFormatter.locale = [NSLocale currentLocale];
-    timeFormatter.timeZone = [NSTimeZone localTimeZone];
-    timeFormatter.dateStyle = NSDateFormatterNoStyle;
-    timeFormatter.timeStyle = NSDateFormatterShortStyle;
-    NSString *currentTime = [timeFormatter stringFromDate:[NSDate date]];
-    // Update both renderers when present: legacy legibility labels can keep
-    // drawing their own backing string even when a nested UILabel exists.
-    if ([timeView respondsToSelector:@selector(setString:)]) {
-        [(id)timeView setString:currentTime];
-    }
-    if (timeLabel) {
-        timeLabel.text = currentTime;
-    }
-    [timeView setNeedsDisplay];
-    [timeView setNeedsLayout];
-    [view setNeedsLayout];
-    [view layoutIfNeeded];
-}
-
-static void LCScheduleMinuteRefresh(void) {
-    NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
-    NSTimeInterval delay = 60.0 - fmod(now, 60.0) + 0.20;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-        LCRefreshClockNow();
-        LCScheduleMinuteRefresh();
-    });
-}
+// SpringBoard updates SBFLockScreenDateView's time itself. Avoid a duplicate
+// minute timer that rewrites private legibility strings and forces nested layouts.
 
 %hook SBFLockScreenDateView
 
@@ -469,19 +430,42 @@ static void LCScheduleMinuteRefresh(void) {
     ApplyClockVisualStyle(timeView, dateView, timeLabel, dateLabel);
 
     CGFloat originalTimeY = timeView.center.y;
-    CGFloat originalDateY = dateView ? dateView.center.y : 0.0;
+    CGFloat effectiveTimeOffset = kTimeOffsetY;
+    CGFloat effectiveDateOffset = kDateOffsetY;
 
-    // Size is applied through the font; height is a restrained geometric adjustment.
-    // Avoid the previous 3x vertical stretch that distorted the native numerals.
+    // iOS 16 and iOS 27 use the same stacked composition: date ABOVE clock.
+    // Discard stale offsets from the broken compact-layout builds.
+    if (kClockStyle == 1 || kClockStyle == 2) {
+        if (effectiveTimeOffset < -20.0) effectiveTimeOffset = 0.0;
+        if (effectiveDateOffset > 30.0 || effectiveDateOffset < -30.0) effectiveDateOffset = 0.0;
+    }
+
     CGFloat verticalScale = (kClockStyle == 2 && kClockLengthEnabled)
         ? 1.0 + ((kClockHeight - 1.0) * 0.10) : 1.0;
     timeView.transform = CGAffineTransformMakeScale(1.0, verticalScale);
-    timeView.center = CGPointMake(CGRectGetMidX(self.bounds), originalTimeY + kTimeOffsetY);
+    timeView.clipsToBounds = NO;
+    timeView.center = CGPointMake(CGRectGetMidX(self.bounds), originalTimeY + effectiveTimeOffset);
+
+    // On the 320-point iPod display, shrink long time strings instead of
+    // clipping the last digit (for example, rendering "19:1" instead of "19:01").
+    if (timeLabel) {
+        timeLabel.numberOfLines = 1;
+        timeLabel.adjustsFontSizeToFitWidth = YES;
+        timeLabel.minimumScaleFactor = 0.68;
+        timeLabel.lineBreakMode = NSLineBreakByClipping;
+    }
+
     if (dateView) {
         dateView.transform = CGAffineTransformIdentity;
-        // iOS 16 and iOS 27 share the same native date/clock geometry.
-        // Only their date strings differ.
-        dateView.center = CGPointMake(CGRectGetMidX(self.bounds), originalDateY + kDateOffsetY);
+        dateView.clipsToBounds = NO;
+        if (kClockStyle == 1 || kClockStyle == 2) {
+            CGRect timeRect = [timeView.superview convertRect:timeView.frame toView:dateView.superview];
+            CGFloat dateY = CGRectGetMinY(timeRect) - (CGRectGetHeight(dateView.bounds) * 0.5) - 7.0;
+            dateView.center = CGPointMake(CGRectGetMidX(self.bounds), dateY + effectiveDateOffset);
+        } else {
+            CGFloat originalDateY = dateView.center.y;
+            dateView.center = CGPointMake(CGRectGetMidX(self.bounds), originalDateY + kDateOffsetY);
+        }
     }
 
     LS10DateViewDidLayout(self);
@@ -523,21 +507,6 @@ static void PreferencesChangedCallback(CFNotificationCenterRef center, void *obs
 
 %ctor {
     LoadPreferences();
-    dispatch_async(dispatch_get_main_queue(), ^{
-        LCScheduleMinuteRefresh();
-    });
-    [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationSignificantTimeChangeNotification
-                                                      object:nil
-                                                       queue:[NSOperationQueue mainQueue]
-                                                  usingBlock:^(NSNotification *note) {
-        LCRefreshClockNow();
-    }];
-    [[NSNotificationCenter defaultCenter] addObserverForName:NSSystemTimeZoneDidChangeNotification
-                                                      object:nil
-                                                       queue:[NSOperationQueue mainQueue]
-                                                  usingBlock:^(NSNotification *note) {
-        LCRefreshClockNow();
-    }];
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
                                     NULL,
                                     PreferencesChangedCallback,
