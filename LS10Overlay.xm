@@ -70,6 +70,7 @@ static char kLSNativeSliderStateKey;
 static __weak UIView *gCachedBatteryView = nil;
 static __weak UIView *gCachedBatterySearchRoot = nil;
 static CFAbsoluteTime gBatteryLastSearchTime = 0.0;
+static BOOL gBatteryRepositionQueued = NO;
 
 static void LSEnsureOverlays(UIView *container);
 static void LSSetOverlaysHidden(BOOL hidden);
@@ -79,6 +80,7 @@ static void LSSetPasscodeVisible(BOOL visible);
 static void LSHideLockScreenSystemUI(BOOL hide);
 static BOOL LSIsLockedNow(void);
 static void LSRepositionBattery(UIView *root, UIView *dateView);
+static void LSQueueBatteryReposition(UIView *root, UIView *dateView);
 static void LSQueueBootEnsure(void);
 static void LSStartPressHomePulse(void);
 static void LSSetLockIconUnlocked(BOOL unlocked);
@@ -420,6 +422,22 @@ static void LSRepositionBattery(UIView *root, UIView *dateView) {
     }
 }
 
+static void LSQueueBatteryReposition(UIView *root, UIView *dateView) {
+    if (!gOverlayEnabled || gBatteryRepositionQueued) return;
+    gBatteryRepositionQueued = YES;
+
+    __weak UIView *weakRoot = root;
+    __weak UIView *weakDateView = dateView;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.12 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        gBatteryRepositionQueued = NO;
+        if (!gOverlayEnabled || gPasscodeVisible || gCameraVisible || gUnlocking) return;
+
+        UIView *currentRoot = gLockVC ? gLockVC.view : weakRoot;
+        UIView *currentDate = gDateView ?: weakDateView;
+        if (currentRoot && currentDate) LSRepositionBattery(currentRoot, currentDate);
+    });
+}
+
 static void LSSetPasscodeVisible(BOOL visible) {
     if (visible) {
         gPasscodeVisible = YES;
@@ -625,9 +643,7 @@ static void LSQueueBootEnsure(void) {
     LSEnsureOverlays(container);
     UIView *root = gLockVC ? gLockVC.view : container;
     LSRepositionBattery(root, self);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        LSRepositionBattery(root, gDateView);
-    });
+    LSQueueBatteryReposition(root, self);
 }
 - (void)didMoveToWindow {
     %orig;
@@ -672,9 +688,7 @@ static void LSQueueBootEnsure(void) {
     UIView *container = LSScreenContainer(self.view);
     LSEnsureOverlays(container);
     LSRepositionBattery(self.view, gDateView);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        LSRepositionBattery(self.view, gDateView);
-    });
+    LSQueueBatteryReposition(self.view, gDateView);
 }
 - (void)viewWillDisappear:(BOOL)animated {
     %orig;
