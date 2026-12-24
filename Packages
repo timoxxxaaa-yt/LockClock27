@@ -5,10 +5,10 @@ Maintainer: Timoxxxaaa
 Installed-Size: 272
 Depends: mobilesubstrate (>= 0.9.5000), preferenceloader
 Filename: debs/com.timoxxxaaa.lockclock27_1.6.14_iphoneos-arm.deb
-Size: 52376
-MD5sum: 4c81d3371e789aa64fe46dfc8b212c3a
-SHA1: 39d8a60f7944b477364182b63ce13cb007da742f
-SHA256: 0b9920fd6ff504e37f771d8f80545d3af21760cb9acf8ac63433855532564732
+Size: 52556
+MD5sum: d2f82fb29347478753e154fa6d759b58
+SHA1: bae2ac474184eb9c5e6f2d7bbe3fab7558a690f2
+SHA256: a27a0dbebe8a31f0bd3fa247735c8631c396ab4c067c32ceb8681e70fbc4943e
 Section: Tweaks
 Description: Three lock screen clock profiles with a restored LockScreen18 GUI and centered lock screen layout for legacy iOS devices.
 Author: Timoxxxaaa
