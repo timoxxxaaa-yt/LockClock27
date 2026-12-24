@@ -2,12 +2,12 @@ Origin: Timoxxxaaa
 Label: LockClock27
 Architectures: iphoneos-arm
 Description: LockClock27 packages for legacy iOS devices
-Date: Thu, 24 Dec 2026 10:54:08 +0000
+Date: Thu, 24 Dec 2026 11:28:02 +0000
 MD5Sum:
- 57918720a278f7a5599545468a7eb682 595 Packages
- fad8f6bcc99ea3e0fd0d1dbb75b79dd3 421 Packages.gz
- 47ceea5aab476c26736116ce3d692592 447 Packages.bz2
+ 01ab53fb8c08b5a7ca34b47b664e3e47 595 Packages
+ 9e16791bd580f676fccc9cef44fe7dda 420 Packages.gz
+ 91383dfcf9f9706427494962ee3c3bd4 452 Packages.bz2
 SHA256:
- b29a7c3341e35d0d1592d7fca13cc023e3c57b8fadb5dfce039bd968aabc6b7c 595 Packages
- cf44189b85f2b5c04eb0bad16a3217a8e409efab84df81bcf7bde1ebc6e5de16 421 Packages.gz
- 3a52ea09aed524f7583b424e98dcf71d6bb55d240a00dce91f4d594846d044b4 447 Packages.bz2
+ a298eca82a664f449eb0220ecc484f7b01a879fc26947791aefe31ab2928ca14 595 Packages
+ 86d64c1119c6d533c37ae3ff9bbd82395606ccdfa4ed4101a7a8ad3da51bff71 420 Packages.gz
+ f7044e87d1881d096eabb41d89a94aa02e864649c37bb40445ff6f66388196af 452 Packages.bz2
