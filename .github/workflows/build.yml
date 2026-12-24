@@ -150,7 +150,7 @@ jobs:
           assert "convertRect:timeView.bounds toView:self" in tweak
           assert "targetDateCenterInLock" in tweak
           assert "LCApplyCenteredTextAlignment(dateView)" in tweak
-          assert "LCExpandDirectChildToLockScreenWidth(dateView, self)" in tweak
+          assert "LCExpandViewToLockScreenWidthAndCenter(dateView, self)" in tweak
           assert "setTextAlignment:(NSTextAlignment)textAlignment" in tweak
           assert "LCApplyCenteredTextAlignment(timeView)" in tweak
           assert "LCApplyCenteredTextAlignment(dateRenderer)" in tweak
@@ -186,7 +186,7 @@ jobs:
           ls -lh "$DEB"
           dpkg-deb --info "$DEB"
           test "$(dpkg-deb -f "$DEB" Package)" = "com.timoxxxaaa.lockclock27"
-          test "$(dpkg-deb -f "$DEB" Version)" = "1.6.15"
+          test "$(dpkg-deb -f "$DEB" Version)" = "1.6.16"
           test "$(dpkg-deb -f "$DEB" Architecture)" = "iphoneos-arm"
 
           # Verify the actual installed payload, not just package metadata.
@@ -293,4 +293,4 @@ jobs:
           publish_branch: gh-pages
           publish_dir: ./apt-repo
           force_orphan: false
-          commit_message: "Publish LockClock27 original Home forwarding and centered date 1.6.15 (${{ github.sha }})"
+          commit_message: "Publish LockClock27 original Home forwarding and centered date 1.6.16 (${{ github.sha }})"
