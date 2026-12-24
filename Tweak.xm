@@ -176,10 +176,16 @@ static UIFont *LCClockFont(CGFloat baseSize, NSString *fallbackName) {
 
 static void LCApplyColorToView(UIView *view, UIColor *color, CGFloat alpha) {
     if (!view) return;
+    UIColor *tint = [color colorWithAlphaComponent:alpha];
     if ([view isKindOfClass:[UILabel class]]) {
-        ((UILabel *)view).textColor = [color colorWithAlphaComponent:alpha];
+        ((UILabel *)view).textColor = tint;
     } else if ([view respondsToSelector:@selector(setTextColor:)]) {
-        [(id)view setTextColor:[color colorWithAlphaComponent:alpha]];
+        [(id)view setTextColor:tint];
+    }
+    // Legibility views can contain the actual visible text renderer several
+    // levels below the ivar-backed parent. Tint every nested text view too.
+    for (UIView *subview in [view.subviews copy]) {
+        LCApplyColorToView(subview, color, alpha);
     }
 }
 

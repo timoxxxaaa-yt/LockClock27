@@ -181,7 +181,11 @@ static BOOL LSPasscodeIsRequiredNow(void) {
     BOOL locked = NO;
     BOOL passcodeEnabled = NO;
     lockStatus(serverPort(), &locked, &passcodeEnabled);
-    return locked && passcodeEnabled;
+    // Treat any configured device passcode as protected. During the wake /
+    // unlock transition SpringBoard may briefly report lockStatus=NO; using
+    // that transient value here can let LS10 replace the native slider.
+    (void)locked;
+    return passcodeEnabled;
 }
 
 static void LSHideLockScreenSystemUI(BOOL hide) {
@@ -189,8 +193,8 @@ static void LSHideLockScreenSystemUI(BOOL hide) {
         // Never hide SpringBoard's native lock/passcode flow on a protected device.
         hide = NO;
         LSSetOverlaysHidden(YES);
-        LSSetNativeSliderSuppressed(gNativeGlintyView, NO);
-        LSSetNativeSliderSuppressed(gNativeSliderView, NO);
+        LSForceNativeSliderVisible(gNativeGlintyView);
+        LSForceNativeSliderVisible(gNativeSliderView);
     }
     UIView *view = gLockVC ? gLockVC.view : nil;
     if (view) {
@@ -230,6 +234,16 @@ static void LSSetNativeSliderSuppressed(UIView *view, BOOL suppressed) {
         view.userInteractionEnabled = [state[@"interaction"] boolValue];
         objc_setAssociatedObject(view, &kLSNativeSliderStateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
+}
+
+static void LSForceNativeSliderVisible(UIView *view) {
+    if (!view) return;
+    // A passcode-protected device must always retain SpringBoard's own
+    // unlock control, even if an earlier layout pass cached a hidden state.
+    objc_setAssociatedObject(view, &kLSNativeSliderStateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    view.hidden = NO;
+    view.alpha = 1.0;
+    view.userInteractionEnabled = YES;
 }
 
 static BOOL LSCanReplaceNativeSlider(UIView *sourceView) {
@@ -364,8 +378,8 @@ static void LSSetPasscodeVisible(BOOL visible) {
         LSSetOverlaysHidden(YES);
         // A passcode request must keep SpringBoard's real lock-screen and keypad UI visible.
         LSHideLockScreenSystemUI(NO);
-        LSSetNativeSliderSuppressed(gNativeGlintyView, NO);
-        LSSetNativeSliderSuppressed(gNativeSliderView, NO);
+        LSForceNativeSliderVisible(gNativeGlintyView);
+        LSForceNativeSliderVisible(gNativeSliderView);
         return;
     }
 
@@ -408,8 +422,8 @@ static void LSStartPressHomePulse(void) {
 static void LSEnsureOverlays(UIView *container) {
     if (!gOverlayEnabled || LSPasscodeIsRequiredNow()) {
         LSSetOverlaysHidden(YES);
-        LSSetNativeSliderSuppressed(gNativeGlintyView, NO);
-        LSSetNativeSliderSuppressed(gNativeSliderView, NO);
+        LSForceNativeSliderVisible(gNativeGlintyView);
+        LSForceNativeSliderVisible(gNativeSliderView);
         return;
     }
     if (!container) return;
@@ -725,8 +739,8 @@ static void LSQueueBootEnsure(void) {
         // With a device passcode, let SpringBoard process the Home/slide sequence.
         // The native slider then presents the real passcode keypad.
         LSSetOverlaysHidden(YES);
-        LSSetNativeSliderSuppressed(gNativeGlintyView, NO);
-        LSSetNativeSliderSuppressed(gNativeSliderView, NO);
+        LSForceNativeSliderVisible(gNativeGlintyView);
+        LSForceNativeSliderVisible(gNativeSliderView);
         %orig;
         return;
     }
@@ -835,8 +849,8 @@ void LS10SetEnabled(BOOL enabled) {
     gOverlayEnabled = enabled;
     if (!enabled) {
         LSSetOverlaysHidden(YES);
-        LSSetNativeSliderSuppressed(gNativeGlintyView, NO);
-        LSSetNativeSliderSuppressed(gNativeSliderView, NO);
+        LSForceNativeSliderVisible(gNativeGlintyView);
+        LSForceNativeSliderVisible(gNativeSliderView);
         gBootEnsureAttempts = 0;
     } else if (changed) {
         gBootEnsureAttempts = 0;
