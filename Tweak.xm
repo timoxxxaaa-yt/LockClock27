@@ -49,6 +49,7 @@ static BOOL kHideCameraGrabber = NO;
 static __weak SBFLockScreenDateView *activeDateView = nil;
 static char kLCOriginalViewStateKey;
 static char kLCAppliedDateKey;
+static char kLCAppliedVisualStyleKey;
 static NSString *gLCSystemDateCache = nil;
 static NSString *gLCShortDateCache = nil;
 static NSString *gLCDateCacheKey = nil;
@@ -480,6 +481,8 @@ static void LCRestoreOriginalViewState(UIView *view) {
         LCRestoreOriginalViewState(dateView);
         LCRestoreOriginalViewState(timeLabel);
         LCRestoreOriginalViewState(dateRenderer);
+        if (timeView) objc_setAssociatedObject(timeView, &kLCAppliedVisualStyleKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (dateView) objc_setAssociatedObject(dateView, &kLCAppliedVisualStyleKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return;
     }
     if (!timeView) {
@@ -490,7 +493,20 @@ static void LCRestoreOriginalViewState(UIView *view) {
     LCCaptureOriginalViewState(dateView);
     LCCaptureOriginalViewState(timeLabel);
     LCCaptureOriginalViewState(dateRenderer);
-    ApplyClockVisualStyle(timeView, dateView, timeLabel, dateLabel);
+
+    NSString *visualSignature = [NSString stringWithFormat:
+        @"%ld|%.3f|%.3f|%.3f|%ld|%d|%d|%.3f|%.3f|%p|%p|%p",
+        (long)kClockStyle, kClockSize, kClockHeight, kFontWeight,
+        (long)kClockColor, (int)kGlassEffect, (int)kClockLengthEnabled,
+        kCustomAlpha, kTimeOffsetY, timeLabel, dateView, dateRenderer];
+    NSString *lastVisualSignature = objc_getAssociatedObject(timeView, &kLCAppliedVisualStyleKey);
+    if (![lastVisualSignature isEqualToString:visualSignature]) {
+        ApplyClockVisualStyle(timeView, dateView, timeLabel, dateLabel);
+        LCConfigureTimeTextFit(timeView);
+        if (timeLabel && timeLabel != timeView) LCConfigureTimeTextFit(timeLabel);
+        objc_setAssociatedObject(timeView, &kLCAppliedVisualStyleKey,
+                                 visualSignature, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    }
 
     NSDictionary *originalTimeState = objc_getAssociatedObject(timeView, &kLCOriginalViewStateKey);
     CGFloat originalTimeY = [originalTimeState[@"center"] isKindOfClass:[NSValue class]]
@@ -532,11 +548,6 @@ static void LCRestoreOriginalViewState(UIView *view) {
 
     // On the 320-point iPod display, shrink long time strings instead of
     // clipping the last digit (for example, rendering "19:1" instead of "19:01").
-    // The iOS 9 clock is often SBUILegibilityLabel rather than UILabel.
-    // Configure the actual private text view as well as a nested UILabel.
-    LCConfigureTimeTextFit(timeView);
-    if (timeLabel && timeLabel != timeView) LCConfigureTimeTextFit(timeLabel);
-
     if (dateView) {
         dateView.transform = CGAffineTransformIdentity;
         dateView.clipsToBounds = NO;
