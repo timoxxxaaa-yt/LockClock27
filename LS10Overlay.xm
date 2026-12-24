@@ -73,6 +73,7 @@ static CFAbsoluteTime gBatteryLastSearchTime = 0.0;
 static BOOL gBatteryRepositionQueued = NO;
 static BOOL gBatteryAligning = NO;
 static BOOL gPasscodeCapabilityChecked = NO;
+static BOOL gPasscodeCapabilityChecking = NO;
 static BOOL gPasscodeCapabilityEnabled = YES;
 
 static void LSEnsureOverlays(UIView *container);
@@ -87,6 +88,7 @@ static void LSQueueBatteryReposition(UIView *root, UIView *dateView);
 static void LSQueueBootEnsure(void);
 static void LSStartPressHomePulse(void);
 static void LSSetLockIconUnlocked(BOOL unlocked);
+static BOOL LSCanReplaceNativeSlider(UIView *sourceView);
 
 static id LSSafeValue(id obj, NSString *key) {
     if (!obj || !key.length) return nil;
@@ -180,40 +182,62 @@ static BOOL LSIsLockedNow(void) {
 
 // SpringBoardServices exposes the authoritative lock/passcode state on iOS 7-9.
 // Use dynamic lookup so the tweak remains buildable against the legacy SDK.
-static BOOL LSPasscodeIsRequiredNow(void) {
-    typedef mach_port_t (*ServerPortFunction)(void);
-    typedef void (*LockStatusFunction)(mach_port_t, BOOL *, BOOL *);
-    static ServerPortFunction serverPort = NULL;
-    static LockStatusFunction lockStatus = NULL;
-    if (gPasscodeCapabilityChecked) return gPasscodeCapabilityEnabled;
+// Query passcode capability off the SpringBoard main thread. The private
+// SpringBoardServices call can block while SpringBoard is starting, so layout
+// hooks must never wait for it. Until the query finishes, preserve native UI.
+static void LSCheckPasscodeCapabilityAsync(void) {
+    if (gPasscodeCapabilityChecked || gPasscodeCapabilityChecking) return;
+    gPasscodeCapabilityChecking = YES;
 
-    static BOOL attemptedLoad = NO;
-    if (!attemptedLoad) {
-        attemptedLoad = YES;
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        BOOL passcodeEnabled = YES; // Fail closed if the private API is unavailable.
         void *handle = dlopen("/System/Library/PrivateFrameworks/SpringBoardServices.framework/SpringBoardServices", RTLD_LAZY);
         if (handle) {
-            serverPort = (ServerPortFunction)dlsym(handle, "SBSSpringBoardServerPort");
-            lockStatus = (LockStatusFunction)dlsym(handle, "SBGetScreenLockStatus");
+            ServerPortFunction serverPort = (ServerPortFunction)dlsym(handle, "SBSSpringBoardServerPort");
+            LockStatusFunction lockStatus = (LockStatusFunction)dlsym(handle, "SBGetScreenLockStatus");
+            if (serverPort && lockStatus) {
+                BOOL locked = NO;
+                BOOL required = NO;
+                lockStatus(serverPort(), &locked, &required);
+                (void)locked;
+                passcodeEnabled = required;
+            }
+            dlclose(handle);
         }
-    }
 
-    // If the private API cannot be resolved, fail closed: leave SpringBoard's
-    // native unlock control untouched instead of risking a broken passcode flow.
-    if (!serverPort || !lockStatus) {
-        gPasscodeCapabilityEnabled = YES;
-        gPasscodeCapabilityChecked = YES;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            gPasscodeCapabilityEnabled = passcodeEnabled;
+            gPasscodeCapabilityChecked = YES;
+            gPasscodeCapabilityChecking = NO;
+
+            if (passcodeEnabled) {
+                LSSetOverlaysHidden(YES);
+                LSHideLockScreenSystemUI(NO);
+                LSForceNativeSliderVisible(gNativeGlintyView);
+                LSForceNativeSliderVisible(gNativeSliderView);
+                return;
+            }
+
+            if (!gOverlayEnabled) return;
+            if (gNativeGlintyView) {
+                BOOL replace = LSCanReplaceNativeSlider(gNativeGlintyView);
+                LSSetNativeSliderSuppressed(gNativeGlintyView, replace);
+            }
+            if (gNativeSliderView) {
+                BOOL replace = LSCanReplaceNativeSlider(gNativeSliderView);
+                LSSetNativeSliderSuppressed(gNativeSliderView, replace);
+            }
+            gBootEnsureAttempts = 0;
+            LSQueueBootEnsure();
+        });
+    });
+}
+
+static BOOL LSPasscodeIsRequiredNow(void) {
+    if (!gPasscodeCapabilityChecked) {
+        LSCheckPasscodeCapabilityAsync();
         return YES;
     }
-
-    BOOL locked = NO;
-    BOOL passcodeEnabled = NO;
-    lockStatus(serverPort(), &locked, &passcodeEnabled);
-    (void)locked;
-
-    // Passcode capability normally changes only after Settings causes a
-    // SpringBoard restart. Cache it so layoutSubviews never performs a MIG call.
-    gPasscodeCapabilityEnabled = passcodeEnabled;
-    gPasscodeCapabilityChecked = YES;
     return gPasscodeCapabilityEnabled;
 }
 
