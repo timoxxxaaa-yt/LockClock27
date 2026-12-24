@@ -344,7 +344,7 @@ static void LC27PreferencesChanged(CFNotificationCenterRef center, void *observe
     self.previewTimeLabel.layer.shadowColor = [color colorWithAlphaComponent:0.42].CGColor;
     self.previewTimeLabel.shadowColor = (glass && style == 2) ? [[UIColor whiteColor] colorWithAlphaComponent:0.62] : nil;
     self.previewTimeLabel.shadowOffset = (glass && style == 2) ? CGSizeMake(0.0, -1.0) : CGSizeZero;
-    self.previewTimeLabel.layer.compositingFilter = nil;
+    self.previewTimeLabel.layer.compositingFilter = (glass && style == 2) ? @"plusL" : nil;
     self.previewDateLabel.frame = CGRectMake(12, 42.0 + (dateOffset * 0.12), CGRectGetWidth(self.clockPreview.bounds) - 24, 22);
 }
 
