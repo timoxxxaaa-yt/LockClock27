@@ -145,6 +145,8 @@ jobs:
 
           # The clock/date use one lock-root coordinate system and centered text.
           assert "kLockScreenStackDropY = 36.0" in tweak
+          assert "CGFloat effectiveTimeOffset = kTimeOffsetY;" in tweak
+          assert "CGFloat effectiveDateOffset = kDateOffsetY;" in tweak
           assert "convertRect:timeView.bounds toView:self" in tweak
           assert "targetDateCenterInLock" in tweak
           assert "LCApplyCenteredTextAlignment(dateView)" in tweak
@@ -178,7 +180,7 @@ jobs:
           ls -lh "$DEB"
           dpkg-deb --info "$DEB"
           test "$(dpkg-deb -f "$DEB" Package)" = "com.timoxxxaaa.lockclock27"
-          test "$(dpkg-deb -f "$DEB" Version)" = "1.6.13"
+          test "$(dpkg-deb -f "$DEB" Version)" = "1.6.14"
           test "$(dpkg-deb -f "$DEB" Architecture)" = "iphoneos-arm"
 
           # Verify the actual installed payload, not just package metadata.
@@ -285,4 +287,4 @@ jobs:
           publish_branch: gh-pages
           publish_dir: ./apt-repo
           force_orphan: false
-          commit_message: "Publish LockClock27 visible LockScreen18 GUI and centered clock 1.6.13 (${{ github.sha }})"
+          commit_message: "Publish LockClock27 visible LockScreen18 GUI and centered clock 1.6.14 (${{ github.sha }})"
